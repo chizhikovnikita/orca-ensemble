@@ -1,8 +1,19 @@
 # Ensemble — отчёт о безопасности
 
-13 декабря 2026 года. Репозиторий [chizhikovnikita/orca-ensemble](https://github.com/chizhikovnikita/orca-ensemble/tree/d2203e8f0ff987c44e4af99d2d3e4a71fa7314e7), версия 0.5.19. Проверен `main` на `d2203e8f0ff987c44e4af99d2d3e4a71fa7314e7`. До правок дерево было чистым. [Оригинал DueGin/orca-ensemble](https://github.com/DueGin/orca-ensemble/tree/d2203e8f0ff987c44e4af99d2d3e4a71fa7314e7) имел тот же SHA, расхождение истории 0/0. Локальные изменения хранятся на `audit/hardening`. Удалённая ветка не менялась.
+13 декабря 2026 года. Репозиторий [chizhikovnikita/orca-ensemble](https://github.com/chizhikovnikita/orca-ensemble/tree/d2203e8f0ff987c44e4af99d2d3e4a71fa7314e7), версия 0.5.19. Проверен `main` на `d2203e8f0ff987c44e4af99d2d3e4a71fa7314e7`. До правок дерево было чистым. [Оригинал DueGin/orca-ensemble](https://github.com/DueGin/orca-ensemble/tree/d2203e8f0ff987c44e4af99d2d3e4a71fa7314e7) имел тот же SHA, расхождение истории 0/0. Исправления находятся в ветке `audit/hardening`. Исходная ветка main сохранена.
 
 **Решение о допуске** — только проверка в изоляции. Исходные файлы после исправлений привязаны к [SHA256SUMS](SHA256SUMS). Для рабочего компьютера остаётся обязательной проверка поведения в [тестовом профиле](SECURE_INSTALLATION.md).
+
+## Проверенная ревизия
+
+Исправления и первоначальные отчёты зафиксированы в [`634772dfd8c7dc17bd50bcd1e0151fd476f449c7`](https://github.com/chizhikovnikita/orca-ensemble/commit/634772dfd8c7dc17bd50bcd1e0151fd476f449c7). В [сводном отчёте](ORCA_PLUGINS_SECURITY_AUDIT.md) приведены результаты всех шести форков. Для проверки конкретной ревизии используйте [инструкцию по установке](SECURE_INSTALLATION.md).
+
+Историю проверили Gitleaks с учётом разобранных совпадений. Копию восстановили из Git-bundle и проверили через `git fsck`. Контрольные суммы совпали для всех файлов поставки (127). Скрипт контроля отклонил все синтетические подмены (6 из 6). Значения ниже относятся к указанному коммиту. При изменении README меняется и список сумм.
+
+| Документ на проверенной ревизии | SHA-256 |
+|---|---|
+| [SHA256SUMS](https://github.com/chizhikovnikita/orca-ensemble/blob/634772dfd8c7dc17bd50bcd1e0151fd476f449c7/docs/security/SHA256SUMS) | `332f59b98e5de0857516619954f54045ab61a732be15b556a060c37c210b0802` |
+| [CycloneDX](https://github.com/chizhikovnikita/orca-ensemble/blob/634772dfd8c7dc17bd50bcd1e0151fd476f449c7/docs/security/sbom/bom.cdx.json) | `4524ff23518001f71ca1019e5cf97b51dade6cc0dce713abf437edca51797ebd` |
 
 ## Область и метод
 

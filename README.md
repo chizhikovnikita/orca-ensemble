@@ -1,4 +1,5 @@
-> **Fork** [chizhikovnikita/orca-ensemble](https://github.com/chizhikovnikita/orca-ensemble), derived from [DueGin/orca-ensemble](https://github.com/DueGin/orca-ensemble). For a reviewed revision, follow the [installation and verification guide](docs/security/SECURE_INSTALLATION.md). Replace `<reviewed-40-hex-commit>` with the full approved SHA once published.
+> **Fork** [chizhikovnikita/orca-ensemble](https://github.com/chizhikovnikita/orca-ensemble), derived from [DueGin/orca-ensemble](https://github.com/DueGin/orca-ensemble). For a reviewed revision, follow the [installation and verification guide](docs/security/SECURE_INSTALLATION.md). Replace `<reviewed-40-hex-commit>` with the full approved SHA.
+> [Security audit and remaining risks](docs/security/ORCA_PLUGINS_SECURITY_AUDIT.md) · [SBOM](docs/security/sbom/bom.cdx.json)
 
 <p align="center"><img src="assets/logo.png" width="128" alt="Ensemble logo: a round robot orca with an antenna and a black visor, two small robots in front of it"></p>
 
