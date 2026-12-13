@@ -12,7 +12,6 @@ import { delimiter, dirname, join, posix, win32 } from "node:path";
 import { chatHandleFromPaneKey, chatSessionId, isChatHandle, parseOmpModels, parsePiModels, type Surface } from "../shared/agents";
 import { commandLineTooLong, orcaCliName } from "../shared/paths";
 import { callerIs } from "./caller";
-import { takeHookLaunchNote, warmOpenCode } from "./hooks";
 
 /** The `orca` object Orca passes to the worker's activate(). Only what this plugin uses. */
 export interface OrcaWorker {
@@ -51,8 +50,8 @@ export class LaunchRefused extends Error {
   }
 }
 
-/** What a retried launch gave up: the model ("model"), the effort ("effort"), or the terminal it was asked for ("chat"). */
-export type LaunchNote = "model" | "effort" | "chat" | null;
+/** What changed on a retried launch: the effort or the requested terminal surface. */
+export type LaunchNote = "effort" | "chat" | null;
 
 /** Orca refusing a launch before it started anything: as a chat, or with a model it can't pass to this agent. */
 export function launchRefusal(message: string, code?: string): LaunchRefusal | null {
@@ -520,122 +519,62 @@ export class OrcaAdapter {
     this.goneReasons.delete(handle);
   }
 
-  /**
-   * Readies what a launch's hook needs before Orca starts the agent, where that takes longer than the two seconds Orca
-   * gives the hook: OpenCode 2's background service, started and listing its models, so the hook can set the member's
-   * model on the session it prepares (#29). Launches into one folder at the same time share one wait. Replaced in tests.
-   */
-  prepareLaunch = async (agent: string, path: string): Promise<void> => {
-    if (agent !== "opencode2") return;
-    const key = `${agent}\n${path}`;
-    let warming = this.warming.get(key);
-    if (!warming) {
-      warming = warmOpenCode({ executable: agent, cwd: path }).then((warmed) => {
-        if (!warmed.ready) this.orca.log(`[ensemble] ${agent}: OpenCode's background service was not ready before the launch (${warmed.error}); its model may not be set.`);
-      });
-      this.warming.set(key, warming);
-      void warming.finally(() => this.warming.delete(key));
-    }
-    await warming;
-  };
-  private readonly warming = new Map<string, Promise<void>>();
-
-  /**
-   * Starts an agent in the workspace at `path`, as a chat or in a terminal, with an optional model, effort and first
-   * prompt. When Orca refuses the model, the launch is retried where the model works (an agent that takes one only as a
-   * chat) or without it, and `note` says which. Throws LaunchRefused when Orca refuses the surface before starting.
-   */
+  /** Starts an agent through Orca with the requested model and optional effort. */
   async launch(input: { path: string; agent: string; model?: string; effort?: string; prompt: string; chatPrompt?: string; focus?: boolean; surface?: Surface; as?: string | null }): Promise<{ terminalId: string; surface: Surface; note: LaunchNote }> {
-    return this.withModelFallback(input, (reduced) => this.launchOnce({ ...input, ...reduced }));
+    return this.withLaunchRetry(input, (adjusted) => this.launchOnce({ ...input, ...adjusted }));
   }
 
-  /** A launch exactly as asked; a model Orca won't pass is LaunchRefused, for `launch` to retry. */
-  private async launchOnce(input: { path: string; agent: string; model?: string; effort?: string; prompt: string; focus?: boolean; surface?: Surface; as?: string | null }): Promise<{ terminalId: string; surface: Surface; hookNote: LaunchNote }> {
+  private async launchOnce(input: { path: string; agent: string; model?: string; effort?: string; prompt: string; focus?: boolean; surface?: Surface; as?: string | null }): Promise<{ terminalId: string; surface: Surface }> {
     const surface = input.surface ?? "terminal";
-    const marker = input.prompt.match(/^\[ensemble:(L[0-9A-F]{8})\](?:\n|$)/);
-    const hookModel = input.agent === "opencode2" && surface === "terminal" && !!marker;
     const args = ["agent", "launch", "--agent", input.agent, "--worktree", `path:${input.path}`, "--surface", surface, "--prompt", input.prompt];
-    if (input.model && !hookModel) args.push("--model", input.model);
-    if (input.model && input.effort && !hookModel) args.push("--effort", input.effort);
+    if (input.model) args.push("--model", input.model);
+    if (input.model && input.effort) args.push("--effort", input.effort);
     if (input.focus) args.push("--focus");
-    if (hookModel) await this.prepareLaunch(input.agent, input.path);
     const result = await this.launchCli<{ outcome: { kind: string; handle?: string }; agentTerminalHandle?: string }>(args, 120_000, input.as);
     const terminalId = result.outcome?.handle ?? result.agentTerminalHandle;
     if (!terminalId) throw new Error(`Orca did not start ${input.agent}.`);
     // Orca may still open a terminal when it couldn't check that the agent can be a chat there.
     const ran: Surface = result.outcome?.kind === "structured" || isChatHandle(terminalId) ? "chat" : "terminal";
     this.noteLaunched(terminalId, input.agent, ran);
-    return { terminalId, surface: ran, hookNote: marker ? takeHookLaunchNote(marker[1]) : null };
+    return { terminalId, surface: ran };
   }
 
-  /**
-   * A launch that keeps the model where Orca can pass it: an agent that takes a model only in its chat is started as a
-   * chat (`"chat"`); any other agent Orca won't give a model is started without it (`"model"`), and its own configured
-   * model applies; an effort Orca won't pass is dropped alone (`"effort"`). A chat refusal stays a LaunchRefused for the caller, which retries in a terminal.
-   */
-  private async withModelFallback<R extends { terminalId: string; surface: Surface; hookNote?: LaunchNote }>(input: { model?: string; effort?: string; surface?: Surface; chatPrompt?: string }, run: (input: { model?: string; effort?: string; surface?: Surface; prompt?: string }) => Promise<R>): Promise<Omit<R, "hookNote"> & { note: LaunchNote }> {
-    const surface = input.surface ?? "terminal";
+  private async withLaunchRetry<R>(input: { model?: string; effort?: string; surface?: Surface; chatPrompt?: string }, run: (adjusted: { effort?: string; surface?: Surface; prompt?: string }) => Promise<R>): Promise<R & { note: LaunchNote }> {
+    const runWithEffort = async (surface: { surface?: Surface; prompt?: string }): Promise<R & { note: LaunchNote }> => {
+      try {
+        return { ...await run(surface), note: null };
+      } catch (error) {
+        if (!(error instanceof LaunchRefused) || error.reason !== "effort" || !input.effort) throw error;
+        return { ...await run({ ...surface, effort: undefined }), note: "effort" };
+      }
+    };
     try {
-      const { hookNote, ...rest } = await run(input);
-      return { ...rest, note: hookNote ?? null };
+      return await runWithEffort({});
     } catch (error) {
-      if (!(error instanceof LaunchRefused)) throw error;
-      // The agent won't take this effort (Orca: "Agent <a> model <m> does not support effort <e>"): keep the model, drop the
-      // effort, and its own default applies. A model refusal on the retry is handled as usual.
-      if (error.reason === "effort") {
-        if (!input.effort) throw error;
-        const retried = await this.withModelFallback({ ...input, effort: undefined }, run);
-        return { ...retried, note: retried.note ?? "effort" };
-      }
-      if (!input.model) throw error;
-      // A chat gets a chat's prompt: the marker means nothing there, and the member needs the plugin's path in it.
-      if (error.reason === "model-chat" && surface !== "chat" && input.chatPrompt) {
-        const inChat = (effort: string | undefined) => run({ ...input, effort, surface: "chat", prompt: input.chatPrompt });
-        try {
-          try {
-            const { hookNote, ...rest } = await inChat(input.effort);
-            return { ...rest, note: hookNote ?? "chat" };
-          } catch (again) {
-            // Same as above: an effort the chat won't take is dropped alone, the model stays.
-            if (!(again instanceof LaunchRefused) || again.reason !== "effort" || !input.effort) throw again;
-            const { hookNote, ...rest } = await inChat(undefined);
-            return { ...rest, note: hookNote ?? "chat" };
-          }
-        } catch (again) {
-          if (!(again instanceof LaunchRefused) || again.reason !== "chat") throw again;
-        }
-        const { hookNote, ...rest } = await run({ ...input, model: undefined, effort: undefined, surface: "terminal" });
-        return { ...rest, note: hookNote ?? "model" };
-      }
-      if (error.reason === "model" || error.reason === "model-chat") {
-        const { hookNote, ...rest } = await run({ ...input, model: undefined, effort: undefined });
-        return { ...rest, note: hookNote ?? "model" };
-      }
-      throw error;
+      // Повторный запуск сохраняет выбранную модель и провайдера: модель по умолчанию может тарифицироваться иначе.
+      if (!(error instanceof LaunchRefused) || error.reason !== "model-chat" || !input.model || input.surface === "chat" || !input.chatPrompt) throw error;
+      const started = await runWithEffort({ surface: "chat", prompt: input.chatPrompt });
+      return { ...started, note: "chat" };
     }
   }
 
   /** Creates a worktree workspace in a project and starts the lead in it; returns the lead's terminal or chat. */
   async createWorkspace(input: { projectPath: string; name: string; agent: string; model?: string; effort?: string; prompt: string; chatPrompt?: string; baseBranch?: string; surface?: Surface; as?: string | null }): Promise<{ terminalId: string; workspaceId: string; path: string; surface: Surface; note: LaunchNote }> {
-    return this.withModelFallback(input, (reduced) => this.createWorkspaceOnce({ ...input, ...reduced }));
+    return this.withLaunchRetry(input, (adjusted) => this.createWorkspaceOnce({ ...input, ...adjusted }));
   }
 
-  /** A worktree and its lead exactly as asked; a model Orca won't pass is LaunchRefused, for the retry above. */
-  private async createWorkspaceOnce(input: { projectPath: string; name: string; agent: string; model?: string; effort?: string; prompt: string; baseBranch?: string; surface?: Surface; as?: string | null }): Promise<{ terminalId: string; workspaceId: string; path: string; surface: Surface; hookNote: LaunchNote }> {
+  private async createWorkspaceOnce(input: { projectPath: string; name: string; agent: string; model?: string; effort?: string; prompt: string; baseBranch?: string; surface?: Surface; as?: string | null }): Promise<{ terminalId: string; workspaceId: string; path: string; surface: Surface }> {
     const surface = input.surface ?? "terminal";
-    const marker = input.prompt.match(/^\[ensemble:(L[0-9A-F]{8})\](?:\n|$)/);
-    const hookModel = input.agent === "opencode2" && surface === "terminal" && !!marker;
     const args = ["worktree", "create", "--repo", `path:${input.projectPath}`, "--name", input.name, "--agent", input.agent, "--surface", surface, "--prompt", input.prompt, "--activate"];
-    if (input.model && !hookModel) args.push("--model", input.model);
-    if (input.model && input.effort && !hookModel) args.push("--effort", input.effort);
+    if (input.model) args.push("--model", input.model);
+    if (input.model && input.effort) args.push("--effort", input.effort);
     if (input.baseBranch) args.push("--base-branch", input.baseBranch);
-    if (hookModel) await this.prepareLaunch(input.agent, input.projectPath);
     const result = await this.launchCli<{ worktree: { id: string; path: string }; launch?: { outcome?: { kind?: string; handle?: string } }; agentTerminalHandle?: string }>(args, 180_000, input.as);
     const terminalId = result.launch?.outcome?.handle ?? result.agentTerminalHandle;
     if (!terminalId) throw new Error("Orca created the workspace but did not start the lead.");
     const ran: Surface = result.launch?.outcome?.kind === "structured" || isChatHandle(terminalId) ? "chat" : "terminal";
     this.noteLaunched(terminalId, input.agent, ran);
-    return { terminalId, workspaceId: result.worktree.id, path: result.worktree.path, surface: ran, hookNote: marker ? takeHookLaunchNote(marker[1]) : null };
+    return { terminalId, workspaceId: result.worktree.id, path: result.worktree.path, surface: ran };
   }
 
   /** Names an agent's tab: a terminal's title, or a chat's name. */

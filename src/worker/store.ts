@@ -88,9 +88,6 @@ export interface PendingLaunch {
   lead?: Omit<LeadSession, "terminalId" | "createdAt" | "endedAt" | "agentSessionId">;
   member?: Omit<MemberSession, "terminalId" | "createdAt">;
   planner?: { root: string; file: string; goal: string };
-  /** The model and effort to put on the agent's own command line when Orca's launch couldn't take them (see agents.ts). */
-  model?: string;
-  effort?: string;
   createdAt: string;
 }
 

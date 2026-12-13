@@ -1,6 +1,6 @@
 // The Teams tab: the team files of the focused checkout (open one in the team editor, or create one) and the presets.
 import { useEffect, useState, type CSSProperties } from "react";
-import { runtimeLabel, teamTitle, type Preset, type Team } from "../../shared/team";
+import { KNOWN_AGENTS, runtimeLabel, teamTitle, type Preset, type Team } from "../../shared/team";
 import type { AppState } from "../../shared/views";
 import { t } from "../i18n";
 import { Badge, Button, Empty, Icon, Spinner } from "../kit";
@@ -27,6 +27,8 @@ export function TeamsTab({ state, refresh, onEditPreset }: { state: AppState; re
   const [goal, setGoal] = useState("");
   const [planName, setPlanName] = useState("");
   const [planning, setPlanning] = useState(false);
+  const [planner, setPlanner] = useState("");
+  useEffect(() => setPlanner(""), [root]);
   const [renaming, setRenaming] = useState<{ id: string; name: string; error: string | null } | null>(null);
   useEffect(load, [state.presets.length]);
   const rename = (id: string, value: string) => {
@@ -94,12 +96,17 @@ export function TeamsTab({ state, refresh, onEditPreset }: { state: AppState; re
             <span className="h3">{t("app.teams.plan")}</span>
           </div>
           <span className="tiny muted">{t("app.teams.planHint")}</span>
+          <select className="input" value={planner} aria-label={t("app.teams.pickPlanner")} disabled={planning} onChange={(event) => setPlanner(event.target.value)}>
+            <option value="">{t("app.teams.pickPlanner")}</option>
+            {KNOWN_AGENTS.map((id) => <option key={id} value={id}>{id}</option>)}
+          </select>
           <textarea className="textarea" rows={2} value={goal} placeholder={t("app.teams.planGoalHint")} onChange={(event) => setGoal(event.target.value)} />
           <div className="row">
             <input className="input" value={planName} placeholder={t("app.teams.newName")} onChange={(event) => setPlanName(event.target.value)} />
-            <Button icon="sparkles" disabled={planning} onClick={() => {
+            <Button icon="sparkles" disabled={planning || !planner} onClick={() => {
+              if (!planner) return;
               setPlanning(true);
-              void call("planTeam", { root, goal, name: planName.trim() || "team" }).then(() => { setGoal(""); refresh(); }, (reason: unknown) => setError(String(reason))).finally(() => setPlanning(false));
+              void call("planTeam", { root, goal, agent: planner, name: planName.trim() || "team" }).then(() => { setGoal(""); setPlanner(""); refresh(); }, (reason: unknown) => setError(String(reason))).finally(() => setPlanning(false));
             }}>{t("app.teams.planGo")}</Button>
           </div>
           {state.planners.map((job) => (

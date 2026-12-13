@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { callerHandle, chatHandleFromPaneKey, chatSessionId, cliModelArgs, isChatHandle, parseOmpModels, parsePiModels, resolvePiModel, surfaceOf, withFullAccess } from "../src/shared/agents";
+import { callerHandle, chatHandleFromPaneKey, chatSessionId, isChatHandle, parseOmpModels, parsePiModels, resolvePiModel, surfaceOf } from "../src/shared/agents";
 
 describe("where an agent runs", () => {
   it("is a chat when its chat works, a terminal otherwise, and an explicit choice wins", () => {
@@ -31,12 +31,6 @@ describe("where an agent runs", () => {
     expect(callerHandle({})).toBeNull();
   });
 
-  it("adds pi's own model flags when Orca can't pass the model", () => {
-    expect(cliModelArgs("pi", "fluxcode/deepseek-v4.1-flash", "high")).toEqual(["--model", "fluxcode/deepseek-v4.1-flash", "--thinking", "high"]);
-    expect(cliModelArgs("pi", "fluxcode/deepseek-v4.1-flash", undefined)).toEqual(["--model", "fluxcode/deepseek-v4.1-flash"]);
-    expect(cliModelArgs("claude", "haiku", "low")).toBeNull();
-    expect(cliModelArgs("pi", undefined, "low")).toBeNull();
-  });
 });
 
 describe("pi's models", () => {
@@ -52,15 +46,17 @@ describe("pi's models", () => {
     expect(parsePiModels("")).toEqual([]);
   });
 
-  it("completes a bare model id to the one provider that has it", () => {
+  it("suggests the sole provider without choosing it for the user", () => {
     const known = parsePiModels(table);
     expect(resolvePiModel("fluxcode-国模/deepseek-v4.1-flash", known)).toEqual({ ok: true, model: "fluxcode-国模/deepseek-v4.1-flash" });
-    expect(resolvePiModel("deepseek-v4.1-flash", known)).toEqual({ ok: true, model: "fluxcode-国模/deepseek-v4.1-flash" });
-    expect(resolvePiModel("deepseek/deepseek-flash", known)).toEqual({ ok: true, model: "magpie/deepseek/deepseek-flash" });
+    expect(resolvePiModel("deepseek-v4.1-flash", known)).toEqual({ ok: false, error: "unknown", matches: ["fluxcode-国模/deepseek-v4.1-flash"] });
+    expect(resolvePiModel("magpie/deepseek/deepseek-flash", known)).toEqual({ ok: true, model: "magpie/deepseek/deepseek-flash" });
     // A provider/id pi does not list is left to pi, which may reach a provider added since.
     expect(resolvePiModel("elsewhere/whatever", known)).toEqual({ ok: true, model: "elsewhere/whatever" });
-    // Nothing listed to compare with: the model goes as it is.
-    expect(resolvePiModel("qwen-max", [])).toEqual({ ok: true, model: "qwen-max" });
+    expect(resolvePiModel("deepseek/deepseek-flash", known)).toEqual({ ok: true, model: "deepseek/deepseek-flash" });
+    expect(resolvePiModel("elsewhere/whatever", [])).toEqual({ ok: true, model: "elsewhere/whatever" });
+    for (const bad of ["/id", "provider/", "p//id", "p/ "]) expect(resolvePiModel(bad, []).ok).toBe(false);
+    expect(resolvePiModel("qwen-max", [])).toEqual({ ok: false, error: "unknown", matches: [] });
   });
 
   it("names the choices when a bare model is one of several or unknown", () => {
@@ -93,28 +89,5 @@ describe("omp's models", () => {
     expect(parseOmpModels("provider     model    thinking\nanthropic    haiku    yes")).toBeNull();
     expect(parseOmpModels(JSON.stringify({ error: "unknown flag" }))).toBeNull();
     expect(parseOmpModels(JSON.stringify({ models: [{ provider: "magpie", id: "x" }] }))).toEqual([]);
-  });
-});
-
-describe("members with full access", () => {
-  it("puts the agent's full-access arguments before the prompt", () => {
-    expect(withFullAccess("claude", ["claude", "--model", "haiku", "the task"], 3)).toEqual({ words: ["claude", "--model", "haiku", "--dangerously-skip-permissions", "the task"], added: 1 });
-    expect(withFullAccess("qwen-code", ["qwen", "the task"], 1).words).toEqual(["qwen", "--approval-mode", "yolo", "the task"]);
-  });
-
-  it("covers the agents Orca ships today, not only the older tables", () => {
-    expect(withFullAccess("opencode", ["opencode", "x"], 1).words).toEqual(["opencode", "--auto", "x"]);
-    expect(withFullAccess("antigravity", ["agy", "x"], 1).words).toEqual(["agy", "--dangerously-skip-permissions", "x"]);
-    expect(withFullAccess("zcode", ["zcode", "x"], 1).words).toEqual(["zcode", "--mode", "yolo", "x"]);
-  });
-
-  it("leaves a command that has them, or an agent without any, as it is", () => {
-    expect(withFullAccess("claude", ["claude", "--dangerously-skip-permissions", "x"], 2)).toEqual({ words: ["claude", "--dangerously-skip-permissions", "x"], added: 0 });
-    expect(withFullAccess("pi", ["pi", "x"], 1)).toEqual({ words: ["pi", "x"], added: 0 });
-  });
-
-  it("replaces Orca's Auto arguments with full access", () => {
-    expect(withFullAccess("claude", ["claude", "--permission-mode", "auto", "x"], 3).words).toEqual(["claude", "--dangerously-skip-permissions", "x"]);
-    expect(withFullAccess("codex", ["codex", "--approve-for-me", "x"], 2).words).toEqual(["codex", "--dangerously-bypass-approvals-and-sandbox", "x"]);
   });
 });

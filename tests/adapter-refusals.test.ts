@@ -49,12 +49,13 @@ describe("a launch refused for its effort", () => {
     expect(started.note).toBe("effort");
   });
 
-  it("still drops the model when the retry is refused for it", async () => {
+  it("propagates a model refusal after retrying without effort", async () => {
     const { adapter, calls } = launchOrca((args) => (args.includes("--effort") ? effortRefusal : args.includes("--model") ? zcodeRefusal : null));
-    const started = await adapter.launch({ path: "/repo", agent: "opencode", model: "m", effort: "xhigh", prompt: "the task" });
-    expect(calls).toHaveLength(3);
-    expect(calls[2]).not.toContain("--model");
-    expect(started.note).toBe("model");
+    await expect(adapter.launch({ path: "/repo", agent: "opencode", model: "m", effort: "xhigh", prompt: "the task" })).rejects.toMatchObject({ reason: "model" });
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toContain("--model");
+    expect(calls[1]).toContain("m");
+    expect(calls[1]).not.toContain("--effort");
   });
 });
 

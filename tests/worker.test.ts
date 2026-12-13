@@ -5,7 +5,7 @@ import { delimiter, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OrcaAdapter, type OrcaWorker } from "../src/worker/adapter";
 import { handleShim, initCollaboration, onAgentStatus } from "../src/worker/collab";
-import { LAUNCH_MARKER, onAgentLaunch, OPENCODE_HOOK_BUDGET_MS, parseDirective, shellQuote, shellTokens, shellWords, takeHookLaunchNote, type HookDeps } from "../src/worker/hooks";
+import { LAUNCH_MARKER, onAgentLaunch, parseDirective, shellQuote, shellTokens, shellWords, type HookDeps } from "../src/worker/hooks";
 import { detectOrchestration, resetOrchestrationSupport } from "../src/worker/orchestra";
 import { Store, type LeadSession } from "../src/worker/store";
 import { lastReplyFromScreen, typedAfter } from "../src/worker/transcripts";
@@ -262,7 +262,7 @@ describe("delegation through agent-team", () => {
       name: "pi",
       mode: "delegation",
       lead: { agent: "claude", model: "haiku", surface: "terminal" },
-      roles: [{ name: "writer", agent: "pi", model: "qwen-max", surface: "chat", folders: ["notes"], instructions: "Writes notes." }],
+      roles: [{ name: "writer", agent: "pi", model: "fluxcode-国模/qwen-max", surface: "chat", folders: ["notes"], instructions: "Writes notes." }],
     });
     if (!piTeam.ok) throw new Error(piTeam.errors.join("\n"));
     await store.setLead({ ...lead("delegation"), team: piTeam.team });
@@ -272,7 +272,7 @@ describe("delegation through agent-team", () => {
     // pi's chat starts and does nothing: always a terminal.
     expect(launch.surface).toBe("terminal");
     expect(LAUNCH_MARKER.test(launch.prompt)).toBe(true);
-    // Orca gets the provider/id model; the bare team model was completed from the host's list.
+    // Orca gets the exact provider/id chosen for the team.
     expect(launch.model).toBe("fluxcode-国模/qwen-max");
   });
 
@@ -718,21 +718,20 @@ describe("the launch hook", () => {
   it("ties a launch to its terminal, drops the marker, and gives Claude its standing instructions", async () => {
     await store.addLaunch({ id: "L0000ABCD", kind: "member", prompt: "the task", systemPrompt: "You are writer", member: { leadTerminalId: "lead1", role: "writer", agent: "claude", model: "haiku", title: "writer#1" }, createdAt: new Date().toISOString() });
     const event = await onAgentLaunch(deps(), { agent: "claude", workspaceId: "p::/repo", terminalId: "t9", command: `claude '--model' 'haiku' '[ensemble:L0000ABCD]\nthe task'`, env: {} });
-    // A member runs with full access: delegated work never stops on a permission prompt.
-    expect(shellWords(event.command)).toEqual(["claude", "--model", "haiku", "--append-system-prompt", "You are writer", "--dangerously-skip-permissions", "the task"]);
+    expect(shellWords(event.command)).toEqual(["claude", "--model", "haiku", "--append-system-prompt", "You are writer", "the task"]);
     expect(store.member("t9")?.role).toBe("writer");
   });
 
   it("puts a member's flags before the -- that Orca ends Claude's options with, where Claude reads them as flags", async () => {
     await store.addLaunch({ id: "L0000DDDD", kind: "member", prompt: "the task", systemPrompt: "You are writer", member: { leadTerminalId: "lead1", role: "writer", agent: "claude", model: "haiku", title: "writer#1" }, createdAt: new Date().toISOString() });
     const event = await onAgentLaunch(deps(), { agent: "claude", workspaceId: "p::/repo", terminalId: "t8", command: `claude '--plugin-dir' '/orca/agent-view' '--' '[ensemble:L0000DDDD]\nthe task'`, env: {} });
-    expect(shellWords(event.command)).toEqual(["claude", "--plugin-dir", "/orca/agent-view", "--append-system-prompt", "You are writer", "--dangerously-skip-permissions", "--", "the task"]);
+    expect(shellWords(event.command)).toEqual(["claude", "--plugin-dir", "/orca/agent-view", "--append-system-prompt", "You are writer", "--", "the task"]);
   });
 
-  it("replaces Orca's Auto mode with full access before Orca's --", async () => {
+  it("preserves Orca's Auto mode before its option boundary", async () => {
     await store.addLaunch({ id: "L0000EEEE", kind: "member", prompt: "the task", systemPrompt: "You are writer", member: { leadTerminalId: "lead1", role: "writer", agent: "claude", model: "haiku", title: "writer#1" }, createdAt: new Date().toISOString() });
     const event = await onAgentLaunch(deps(), { agent: "claude", workspaceId: "p::/repo", terminalId: "t4", command: `claude '--permission-mode' 'auto' '--plugin-dir' '/orca/agent-view' '--' '[ensemble:L0000EEEE]\nthe task'`, env: {} });
-    expect(shellWords(event.command)).toEqual(["claude", "--plugin-dir", "/orca/agent-view", "--append-system-prompt", "You are writer", "--dangerously-skip-permissions", "--", "the task"]);
+    expect(shellWords(event.command)).toEqual(["claude", "--permission-mode", "auto", "--plugin-dir", "/orca/agent-view", "--append-system-prompt", "You are writer", "--", "the task"]);
   });
 
   it("puts a new lead's standing instructions before Orca's --", async () => {
@@ -746,10 +745,13 @@ describe("the launch hook", () => {
     expect(words.at(-1)).toContain("Add a dark mode toggle");
   });
 
-  it("adds pi's own model flags when the launch could not carry the model", async () => {
-    await store.addLaunch({ id: "L0000BBBB", kind: "member", prompt: "the task", systemPrompt: "", member: { leadTerminalId: "lead1", role: "worker", agent: "pi", title: "worker#1" }, model: "fluxcode-国模/deepseek-v4.1-flash", effort: "high", createdAt: new Date().toISOString() });
-    const event = await onAgentLaunch(deps(), { agent: "pi", workspaceId: "p::/repo", terminalId: "t7", command: `pi '[ensemble:L0000BBBB]\nthe task'`, env: {} });
-    expect(shellWords(event.command)).toEqual(["pi", "--model", "fluxcode-国模/deepseek-v4.1-flash", "--thinking", "high", "the task"]);
+  it("preserves Codex's host sandbox and approval settings", async () => {
+    await store.addLaunch({ id: "L0000BBBB", kind: "member", prompt: "the task", systemPrompt: "", member: { leadTerminalId: "lead1", role: "worker", agent: "codex", title: "worker#1" }, createdAt: new Date().toISOString() });
+    const event = await onAgentLaunch(deps(), {
+      agent: "codex", workspaceId: "p::/repo", terminalId: "t7",
+      command: `codex --sandbox workspace-write --ask-for-approval on-request ${shellQuote("[ensemble:L0000BBBB]\nthe task")}`, env: {},
+    });
+    expect(event.command).toBe("codex --sandbox workspace-write --ask-for-approval on-request 'the task'");
   });
 
   it("keeps the shell syntax of Orca's compound omp launch, so omp still gets its fresh config", async () => {
@@ -880,56 +882,13 @@ describe("team members whose turn ends before their work does", () => {
 });
 
 describe("OpenCode 2 launch hook", () => {
-  const deps = (): HookDeps => ({ orca: worker, store, pluginRoot: "/plugins/agent-team", socket: "/tmp/s.sock", nodeBin: "/bin/node", settings: async () => ({ directive: true, defaultTeam: "", language: "auto" }), locale: () => "en" });
-
-  it("keeps --auto and --session before --prompt and seeds within the 2s hook budget", async () => {
-    const seedOpenCodeSession = vi.fn(async () => ({ sessionId: "ses_oc2", submitted: true }));
-    await store.addLaunch({ id: "L0000AC01", kind: "member", prompt: "the task", systemPrompt: "", model: "protei/Qwen", effort: "high", createdAt: new Date().toISOString() });
-    const event = await onAgentLaunch({ ...deps(), platform: "darwin", seedOpenCodeSession }, {
-      agent: "opencode2", workspaceId: "p::/repo", terminalId: "t_oc2", command: `opencode2 --standalone --prompt ${shellQuote("[ensemble:L0000AC01]\nthe task")}`, env: {},
+  it("delivers the prompt through the host's terminal launch", async () => {
+    const deps: HookDeps = { orca: worker, store, pluginRoot: "/plugins/agent-team", socket: "/tmp/s.sock", nodeBin: "/bin/node", settings: async () => ({ directive: true, defaultTeam: "", language: "auto" }), locale: () => "en", platform: "darwin" };
+    await store.addLaunch({ id: "L0000AC01", kind: "member", prompt: "the task", systemPrompt: "", createdAt: new Date().toISOString() });
+    const event = await onAgentLaunch(deps, {
+      agent: "opencode2", workspaceId: "p::/repo", terminalId: "t_oc2",
+      command: `opencode2 --standalone --prompt ${shellQuote("[ensemble:L0000AC01]\nthe task")}`, env: {},
     });
-    expect(seedOpenCodeSession).toHaveBeenCalledWith(expect.objectContaining({ executable: "opencode2", cwd: "/repo", model: "protei/Qwen", effort: "high", prompt: "the task", timeoutMs: OPENCODE_HOOK_BUDGET_MS }));
-    expect(OPENCODE_HOOK_BUDGET_MS).toBeLessThan(2_000);
-    expect(shellWords(event.command)).toEqual(["opencode2", "--session", "ses_oc2", "--auto"]);
-    expect(takeHookLaunchNote("L0000AC01")).toBeNull();
-  });
-
-  it("prepares a default session when Orca launches the v2 binary as opencode", async () => {
-    const seedOpenCodeSession = vi.fn(async () => "ses_default");
-    await store.addLaunch({ id: "L0000AC05", kind: "lead", prompt: "the task", systemPrompt: "", createdAt: new Date().toISOString() });
-    const event = await onAgentLaunch({ ...deps(), platform: "darwin", seedOpenCodeSession }, {
-      agent: "opencode", workspaceId: "p::/repo", terminalId: "t_oc", command: `opencode --standalone --prompt ${shellQuote("[ensemble:L0000AC05]\nthe task")}`, env: {},
-    });
-    expect(seedOpenCodeSession).toHaveBeenCalledWith(expect.objectContaining({ executable: "opencode", model: undefined }));
-    expect(event.command).toContain("'--session' 'ses_default'");
-  });
-
-  it("continues launch and reports unapplied settings when OpenCode 2 session seeding fails or times out", async () => {
-    const logs: string[] = [];
-    const customDeps = (): HookDeps => ({ ...deps(), orca: { ...worker, log: (m) => logs.push(m) }, platform: "darwin" });
-    await store.addLaunch({ id: "L0000AC02", kind: "member", prompt: "the task", systemPrompt: "", model: "protei/qwen", effort: "high", createdAt: new Date().toISOString() });
-    const failed = await onAgentLaunch({ ...customDeps(), seedOpenCodeSession: async () => null }, {
-      agent: "opencode2", workspaceId: "p::/repo", terminalId: "t_oc3", command: `opencode2 --standalone --prompt ${shellQuote("[ensemble:L0000AC02]\nthe task")}`, env: {},
-    });
-    expect(shellWords(failed.command)).toEqual(["opencode2", "--standalone", "--auto", "--prompt", "the task"]);
-    expect(takeHookLaunchNote("L0000AC02")).toBe("model");
-    expect(logs.at(-1)).toContain("protei/qwen");
-    expect(logs.at(-1)).toContain("high");
-
-    await store.addLaunch({ id: "L0000AC03", kind: "member", prompt: "the task", systemPrompt: "", model: "protei/qwen", effort: "xhigh", createdAt: new Date().toISOString() });
-    const effortOnly = await onAgentLaunch({ ...customDeps(), seedOpenCodeSession: async () => ({ sessionId: "ses_ok", note: "effort", error: "variant rejected" }) }, {
-      agent: "opencode2", workspaceId: "p::/repo", terminalId: "t_oc4", command: `opencode2 --prompt ${shellQuote("[ensemble:L0000AC03]\nthe task")}`, env: {},
-    });
-    expect(shellWords(effortOnly.command)).toEqual(["opencode2", "--session", "ses_ok", "--auto", "--prompt", "the task"]);
-    expect(takeHookLaunchNote("L0000AC03")).toBe("effort");
-    expect(logs.at(-1)).toContain("effort=xhigh");
-
-    await store.addLaunch({ id: "L0000AC04", kind: "member", prompt: "the task", systemPrompt: "", model: "protei/qwen", createdAt: new Date().toISOString() });
-    const threw = await onAgentLaunch({ ...customDeps(), seedOpenCodeSession: async () => { throw new Error("server down"); } }, {
-      agent: "opencode2", workspaceId: "p::/repo", terminalId: "t_oc5", command: `opencode2 --prompt ${shellQuote("[ensemble:L0000AC04]\nthe task")}`, env: {},
-    });
-    expect(shellWords(threw.command)).toEqual(["opencode2", "--auto", "--prompt", "the task"]);
-    expect(takeHookLaunchNote("L0000AC04")).toBe("model");
-    expect(logs.at(-1)).toContain("server down");
+    expect(event.command).toBe("opencode2 --standalone --prompt 'the task'");
   });
 });

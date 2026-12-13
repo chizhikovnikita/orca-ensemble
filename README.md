@@ -1,3 +1,5 @@
+> **Fork** [chizhikovnikita/orca-ensemble](https://github.com/chizhikovnikita/orca-ensemble), derived from [DueGin/orca-ensemble](https://github.com/DueGin/orca-ensemble). For a reviewed revision, follow the [installation and verification guide](docs/security/SECURE_INSTALLATION.md). Replace `<reviewed-40-hex-commit>` with the full approved SHA once published.
+
 <p align="center"><img src="assets/logo.png" width="128" alt="Ensemble logo: a round robot orca with an antenna and a black visor, two small robots in front of it"></p>
 
 # Ensemble for Orca · Orca 智能体团队插件
@@ -48,9 +50,9 @@ Everything the team does is recorded as a **data flow**: who wrote into which pa
   - **Teams**: the project's team files (open one in the team editor), create a team, **plan a team with AI** (an agent reads the project, checks which agent CLIs you have and writes the team file), and the presets (edit one in the team editor, copy one to the project, rename or delete it). The list follows the files: after you save a team in the editor, a renamed team shows here within a few seconds, and the refresh button reads the files again right away.
 - **Team editor**: `.agents/teams/*.team.json` files open in a visual editor (Orca's Source view still shows the JSON): mode cards, language, the lead's agent/model/effort, fixed roles (folders, instructions) and the candidate pool (described by what each is good at and must not do), inline validation, undo/redo, **Save** (⌘S), **Save as preset**, **Start a session**. Edits reach Orca as you type; the file changes when you save it in Orca.
   - **Chat or terminal**: for an agent Orca can open as a chat, each runtime (lead, role, candidate) has an **Opens as** choice: **Chat (GUI)**, Orca's own chat client, or **Terminal (CLI)**. claude, codex, grok, cursor, kimi and copilot default to a chat; pi and opencode default to a terminal, because a pi chat starts and stays idle on Orca 1.4.261; dsh (DeepSeek Harness) also starts in a terminal, and a dsh member with a model is started as its chat, the only place Orca passes dsh a model. Where Orca refuses a chat, the agent starts in a terminal instead and the run says so. A chat has no PATH from the launch hook, so its first message carries the `agent-team` command's full path, and the plugin's messages reach it as Orca mail.
-  - **A model Orca won't pass**: when an agent can't take a model at launch (zcode, or dsh in a terminal), the plugin retries where the model works or without it, and the run says that the agent runs its own configured model instead.
+  - **A model Orca won't pass**: if Orca can pass the model only in chat, the plugin can retry there with the same model. If the requested model is unavailable, the launch reports Orca's refusal. Leaving the model field empty uses the agent's configured default.
   - **Models from Orca**: each model list offers the models Orca's own model picker shows for that agent, the ones of the account or gateway it runs on, with each model's name (for example `group/auto-claude-opus[1m]` · Claude Opus). The effort list follows the chosen model (Codex models that take `ultra` offer it). When Orca has no list for an agent yet, opening the list asks Orca to make one, as its picker does; an agent Orca can't list (not installed or signed in) keeps the plugin's suggestions, and the list says where it came from. Any model id can still be typed.
-  - **pi models**: Orca passes pi only a `provider/id` model (`pi --list-models` lists them, with the provider). One provider's model can be written bare (`deepseek-v4.1-flash`) and is completed at start; the editor warns and names the choices otherwise. On an Orca that can't give pi a model at launch (before 1.4.261), a pi member starts in a terminal and the plugin adds pi's own `--model` and `--thinking` to its command line.
+  - **pi models**: Orca passes pi a `provider/id` model (`pi --list-models` lists them, with the provider). Set the provider explicitly, even when only one provider lists that model. Setting a pi model at launch requires an Orca version that supports it (1.4.261 or later).
 - **Run report**: a full-width tab per run: the data-flow diagram, members, a Kanban task board, the brief, plans, a chat-like team board with read progress, file claims; for delegation the split, sub-agent contexts, reports and summary.
 - **`@team` in Orca's own new agent**: start any agent in terminal mode with a first prompt such as
 
@@ -95,7 +97,7 @@ Orca plugins can't give agents new tools, so the plugin puts a command, `agent-t
 
 **Native delegation.** When the lead runs `agent-team delegate` or `kickoff`, the plugin has that command run `orca agent launch` in the lead's own shell, so Orca treats the lead as the one delegating: each member shows in the lead's chat as **Handed off to agent**, exactly as when an agent in Orca launches another one itself. In delegation mode each task is also an Orca task assigned to its member (`orchestration task-create` and `dispatch`, without injecting another turn); when the member runs `agent-team report`, the plugin sends Orca's `worker_done` from the member's own shell, so the result shows in the lead's chat as **Update from worker** and Orca settles the task. Team-mode members work many turns (claims, reviews, mentions) and are tracked by the plugin. On an older Orca without `orca orchestration`, the plugin launches and reads members itself.
 
-**Permissions.** A member the plugin starts in a terminal runs with full access (`--dangerously-skip-permissions` for Claude, `--dangerously-bypass-approvals-and-sandbox` for Codex, the same arguments Orca's own Full access uses), so delegated work never waits on a prompt. A chat's permission is Orca's per-agent setting (Settings → Agents), which a launch can't change: set the agents you delegate to as chats to **Full access** there, or choose **Terminal (CLI)** for them in the team.
+**Permissions.** Agents launched in a terminal or chat use the permissions Orca sets for that agent (Settings → Agents). If a member pauses for approval, answer its prompt in Orca.
 
 **Model lists.** Orca gives plugins no method for its model lists, so the worker asks Orca's own CLI: `orca agent models --agent <id>` (Orca 1.4.288+), run like any other Orca command. The plugin reads no file of Orca's and no token. On an older Orca the command does not exist, and the editor quietly falls back to the plugin's suggestions (and to pi or omp's own list).
 
@@ -112,7 +114,7 @@ Orca plugins can't give agents new tools, so the plugin puts a command, `agent-t
 ### Install
 
 ```sh
-orca plugin install https://github.com/DueGin/orca-ensemble
+orca plugin install 'https://github.com/chizhikovnikita/orca-ensemble.git#<reviewed-40-hex-commit>'
 ```
 
 or Orca → Settings → Plugins → install from the Git URL above. Review and enable it: it asks for workspace, agent, terminal, notification and storage access. `dist/` is committed, so a Git install needs no build.
@@ -120,7 +122,7 @@ or Orca → Settings → Plugins → install from the Git URL above. Review and 
 From a folder (development):
 
 ```sh
-npm install
+npm ci --ignore-scripts --no-audit --no-fund
 npm run build
 orca plugin dev load .        # asks you to approve its access once
 ```
@@ -197,9 +199,9 @@ Versions: each release is a git tag `vX.Y.Z`, the version in `orca-plugin.json` 
   - **团队**：项目里的团队文件（在团队编辑器里打开）、新建团队、**用 AI 规划团队**（一个 agent 阅读项目、查看你装了哪些 agent CLI，然后写出团队文件），以及预设（在团队编辑器里编辑、复制到项目、重命名或删除）。列表会跟着文件更新：在团队编辑器里保存之后，改过名的团队几秒内就会显示新名字；右上角的刷新按钮会立即重读文件。
 - **团队编辑器**：`.agents/teams/*.team.json` 会用可视化编辑器打开（Orca 的 Source 视图仍可看 JSON）：模式卡片、语言、协调器的 agent / 模型 / 推理强度、固定角色（目录、说明）和候选成员池（写清擅长什么、不要交给它什么），即时校验、撤销重做、**保存**（⌘S）、**另存为预设**、**开始会话**。编辑会实时交给 Orca，保存文件时才写入磁盘。
   - **图形界面或命令行**：对 Orca 能以聊天打开的智能体，协调器、角色和候选成员各有一个**打开方式**选项：**图形界面**（Orca 自带的聊天客户端）或**命令行**（终端）。claude、codex、grok、cursor、kimi、copilot 默认图形界面；pi 和 opencode 默认命令行，因为在 Orca 1.4.261 上 pi 的聊天会启动后不干活；dsh（DeepSeek Harness）也从终端启动，带模型的 dsh 成员会改以它的聊天启动，因为 Orca 只在聊天里给 dsh 传模型。选图形界面但 Orca 打不开时，会改用终端启动，运行结果里会写明。聊天没有启动钩子给的 PATH，所以它的第一条消息里带着 `agent-team` 的完整路径，插件给它的消息以 Orca 邮件送达。
-  - **Orca 不接受的模型**：智能体不能在启动时接收模型时（zcode，或终端里的 dsh），插件会改在能用的地方重试或去掉模型，运行结果里会说明它改用自己配置的模型。
+  - **Orca 不接受的模型**：如果 Orca 只能在聊天中传递该模型，插件可以在聊天中使用同一模型重试。如果所选模型不可用，则显示 Orca 的启动错误。模型字段留空时，使用该智能体配置的默认模型。
   - **模型来自 Orca**：每个模型下拉列出的是 Orca 自己的模型选择器为该智能体显示的模型，也就是它所用账号或网关接入的模型，并附模型名称（例如 `group/auto-claude-opus[1m]` · Claude Opus）。推理强度跟随所选模型（支持 `ultra` 的 Codex 模型会多出这一档）。Orca 还没有某个智能体的列表时，打开下拉会请 Orca 去列，和它自己的选择器一样；Orca 列不出来的智能体（没装或没登录）保留插件自带的建议值，列表底部会注明来源。也可以直接输入任意模型 id。
-  - **pi 的模型**：Orca 只把 `provider/id` 形式的模型交给 pi（`pi --list-models` 里有，前面是 provider）。只有一个 provider 有的模型可以只写模型名（如 `deepseek-v4.1-flash`），启动时自动补全；否则编辑器会提示并列出可选值。在无法在启动时给 pi 指定模型的 Orca（1.4.261 之前）上，pi 成员改用终端启动，插件把 pi 自己的 `--model` 和 `--thinking` 加到它的命令行上。
+  - **pi 的模型**：Orca 把 `provider/id` 形式的模型交给 pi（`pi --list-models` 里有，前面是 provider）。如果目录中只有一个 provider 提供该模型，只写模型名（如 `deepseek-v4.1-flash`）也可在启动时自动补全。模型名含斜杠时，请写全 provider。在启动时为 pi 指定模型需要 Orca 1.4.261 或更高版本。
 - **运行报告**：每次运行一个全宽页面：数据流图、成员、看板式任务板、需求简报、计划审批、带已读进度的聊天式黑板、文件认领；委派模式下是任务拆分、子智能体上下文、结果汇报和汇总。
 - **在 Orca 自带的新建 agent 里用 `@team`**：以终端模式新建任意 agent，第一条消息这样写：
 
@@ -244,7 +246,7 @@ Orca 插件不能给 agent 加工具，所以插件通过 `agent.launch.before` 
 
 **原生委派。** 协调者运行 `agent-team delegate` 或 `kickoff` 时，插件让这个命令在协调者自己的 shell 里执行 `orca agent launch`，所以在 Orca 看来是协调者自己在委派：每个成员都会在协调者的聊天里显示为「**已移交给智能体**」，和在 Orca 里让一个 agent 直接启动另一个 agent 时完全一样。委派模式下，每个任务还会登记为 Orca 任务并派给对应成员（`orchestration task-create` 和 `dispatch`，不额外注入回合）；成员运行 `agent-team report` 时，插件从成员自己的 shell 发出 Orca 的 `worker_done`，结果会在协调者的聊天里显示为「**来自工作者的更新**」，Orca 同时把任务标记为完成。团队模式的成员会有很多回合（认领、互评、被 @），由插件跟踪。没有 `orca orchestration` 的旧版 Orca 上，仍由插件自己启动和读取成员。
 
-**权限。** 插件以命令行（终端）启动的成员一律完全访问（Claude 加 `--dangerously-skip-permissions`，Codex 加 `--dangerously-bypass-approvals-and-sandbox`，与 Orca 自己的「完全访问」用的参数相同），委派的工作不会停下来等授权。图形界面（聊天）的权限是 Orca 里按智能体的设置（设置 → 智能体），启动时无法改变：把要以图形界面委派的智能体在那里设为「**完全访问**」，或者在团队里给它们选「命令行」。
+**权限。** 通过终端或聊天启动的智能体使用 Orca 为该智能体设定的权限（设置 → 智能体）。如果成员暂停并请求授权，请在 Orca 中处理。
 
 **模型列表。** Orca 没有给插件提供读取模型列表的方法，所以 worker 调用 Orca 自带的命令行：`orca agent models --agent <id>`（Orca 1.4.288+），和其他 Orca 命令一样执行。插件不读取 Orca 的任何文件，也不读取 token。更老的 Orca 没有这个命令，编辑器会悄悄退回插件自带的建议值（以及 pi、omp 自己的列表）。
 
@@ -261,7 +263,7 @@ Orca 插件不能给 agent 加工具，所以插件通过 `agent.launch.before` 
 ### 安装
 
 ```sh
-orca plugin install https://github.com/DueGin/orca-ensemble
+orca plugin install 'https://github.com/chizhikovnikita/orca-ensemble.git#<reviewed-40-hex-commit>'
 ```
 
 或在 Orca → 设置 → 插件 里用上面的 Git 地址安装，查看并启用（它会请求工作区、agent、终端、通知和存储权限）。`dist/` 已提交到仓库，从 Git 安装无需构建。
@@ -269,7 +271,7 @@ orca plugin install https://github.com/DueGin/orca-ensemble
 从本地目录安装（开发）：
 
 ```sh
-npm install
+npm ci --ignore-scripts --no-audit --no-fund
 npm run build
 orca plugin dev load .        # 第一次需要批准权限
 ```

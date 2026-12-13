@@ -96,8 +96,8 @@ export const STRINGS = {
     "surface": "Opens as",
     "chat": "Chat (GUI)",
     "terminal": "Terminal (CLI)",
-    "chatHint": "Orca's own chat client. Its permissions follow Orca's setting for this agent (Settings → Agents): choose Full access there for no prompts. Falls back to a terminal where Orca can't open this agent as a chat.",
-    "terminalHint": "The agent's command line in an Orca terminal. A member started here runs with full access, so it never stops on a permission prompt."
+    "chatHint": "Orca's own chat client. Permissions follow Orca’s settings for this agent (Settings → Agents). Falls back to a terminal where Orca can't open this agent as a chat.",
+    "terminalHint": "The agent's command line in an Orca terminal. Permissions follow the Orca launch settings. The agent may pause for approval."
    },
    "role": {
     "name": "Role name",
@@ -136,7 +136,7 @@ export const STRINGS = {
     "candidateIsRole": "A role is already named “{{name}}”; give this candidate another handle.",
     "empty": "A team needs at least one role or one candidate.",
     "noInstructions": "No instructions: the lead knows only the role's name.",
-    "piModel": "pi takes a provider/id model, such as fluxcode/{{model}} (see `pi --list-models`). At start, a model only one provider has is completed for you.",
+    "piModel": "pi takes a provider/id model, such as fluxcode/{{model}} (see `pi --list-models`). A bare model ID is completed when Orca can identify a single provider. For IDs containing a slash, include the provider.",
     "modeNone": "The mode is None: the lead works alone, so roles and candidates aren't used."
    },
    "where": {
@@ -611,6 +611,7 @@ export const STRINGS = {
     "planHint": "An agent reads this project, checks which agent CLIs you have, and writes a team file that opens in the team editor.",
     "planGoal": "Goal (optional)",
     "planGoalHint": "Leave empty to let it work out the goal from the project.",
+    "pickPlanner": "Choose agent (uses its configured provider and billing)",
     "planGo": "Plan",
     "planning": "Planning {{file}}…",
     "planned": "{{file}} is ready",
@@ -717,8 +718,8 @@ export const STRINGS = {
     "surface": "打开方式",
     "chat": "图形界面",
     "terminal": "命令行",
-    "chatHint": "用 Orca 自带的聊天客户端打开。权限跟随 Orca 设置里这个智能体的权限（设置 → 智能体），设为「完全访问」就不会弹授权。Orca 无法以聊天方式打开这个智能体时改用终端。",
-    "terminalHint": "在 Orca 终端里运行这个智能体的命令行。以命令行启动的成员一律完全访问，不会停下来等授权。"
+    "chatHint": "用 Orca 自带的聊天客户端打开。权限跟随 Orca 对该智能体的设置（设置 → 智能体）。Orca 无法以聊天方式打开这个智能体时改用终端。",
+    "terminalHint": "在 Orca 终端里运行这个智能体的命令行。权限跟随 Orca 的启动设置，智能体可能会暂停并等待授权。"
    },
    "role": {
     "name": "角色名称",
@@ -757,7 +758,7 @@ export const STRINGS = {
     "candidateIsRole": "已有角色叫「{{name}}」，请给这个候选成员换个代号。",
     "empty": "团队至少需要一个角色或一个候选成员。",
     "noInstructions": "没有说明：协调器只知道这个角色的名字。",
-    "piModel": "pi 的模型要写成 provider/id，例如 fluxcode/{{model}}（见 `pi --list-models`）。启动时，只有一个 provider 提供的模型会自动补全。",
+    "piModel": "pi 的模型要写成 provider/id，例如 fluxcode/{{model}}（见 `pi --list-models`）。只有一个 provider 提供的模型名可以自动补全。如果模型名包含斜杠，请写全 provider。",
     "modeNone": "模式为「无」：协调器独自完成，角色和候选成员都不会用到。"
    },
    "where": {
@@ -1232,6 +1233,7 @@ export const STRINGS = {
     "planHint": "让一个 agent 阅读这个项目、查看你装了哪些 agent CLI，然后写出团队文件，并在团队编辑器里打开。",
     "planGoal": "目标（可选）",
     "planGoalHint": "留空时它会根据项目自己写出目标。",
+    "pickPlanner": "选择规划代理（使用其已配置的提供商和计费方式）",
     "planGo": "开始规划",
     "planning": "正在规划 {{file}}…",
     "planned": "{{file}} 已生成",

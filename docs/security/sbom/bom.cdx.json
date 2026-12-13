@@ -1,0 +1,3302 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "orca-ensemble",
+      "version": "0.5.19",
+      "bom-ref": "root",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/chizhikovnikita/orca-ensemble"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "core",
+      "version": "2.0.0-beta.2",
+      "bom-ref": "node_modules/@emnapi/core",
+      "purl": "pkg:npm/%40emnapi/core@2.0.0-beta.2",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "333095a16b5c8383e6d81de37b998cbd832f8f732604ac3e7d4eef6ec25cf7f893f22a7afde6081e8fc3b26fe6afec2c1c1e92132243bb1074f58cbaafff3ee0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@emnapi"
+    },
+    {
+      "type": "library",
+      "name": "runtime",
+      "version": "2.0.0-beta.2",
+      "bom-ref": "node_modules/@emnapi/runtime",
+      "purl": "pkg:npm/%40emnapi/runtime@2.0.0-beta.2",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "25cad23f33ef66e359bc9a8f4c5f45c36e4b6ce27c6afcc556569fda0ae61f80a4bb4a063f8eed460a8f65a75c7e3dd8a1930790556709815b40cf08fa2e5013"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@emnapi"
+    },
+    {
+      "type": "library",
+      "name": "wasi-threads",
+      "version": "2.2.0",
+      "bom-ref": "node_modules/@emnapi/wasi-threads",
+      "purl": "pkg:npm/%40emnapi/wasi-threads@2.2.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "24fece607dfc43bfa9c9301ed78ada6472d020aec10ca6ddc238be5e2de971dffa424258407dd25f8c2ee84a651ab1895917a9a0dcde75f9b41b707d6787bd47"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@emnapi"
+    },
+    {
+      "type": "library",
+      "name": "aix-ppc64",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/@esbuild/aix-ppc64",
+      "purl": "pkg:npm/%40esbuild/aix-ppc64@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "1e19b077a0889d9dddc29b864c5f1f246eb2a169ac4e813ebd8803e27cad655c5cbb5ba51e9510440075509f3e375026dcccf8fb1381ca84284997f80fe0a990"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@esbuild"
+    },
+    {
+      "type": "library",
+      "name": "android-arm",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/@esbuild/android-arm",
+      "purl": "pkg:npm/%40esbuild/android-arm@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "549fac2af340fc613b09c69c73d0a16bb6e94bc9f2cd5bf48dd560c0d0da478803302ff64d345cdf7229f2aacd61472990e1d44f9399d1b51c34d55943d44b96"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@esbuild"
+    },
+    {
+      "type": "library",
+      "name": "android-arm64",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/@esbuild/android-arm64",
+      "purl": "pkg:npm/%40esbuild/android-arm64@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e800262c6ef3c03d59d79f6308a3ef03165de32fd54ced15929ad8cbedcdd85b49f3e0505855d4f8ec40448c00e3a739b5d0fd4ac28667fd6872a052fe000a1e"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@esbuild"
+    },
+    {
+      "type": "library",
+      "name": "android-x64",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/@esbuild/android-x64",
+      "purl": "pkg:npm/%40esbuild/android-x64@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e636dbfb68610c7c79a61611d81cbc193584ce7e88f54a91d752b07f6da229b36962bb26441d7c697ffd8af73971a6dc522013ff033e60867a486f503ba6bc92"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@esbuild"
+    },
+    {
+      "type": "library",
+      "name": "darwin-arm64",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/@esbuild/darwin-arm64",
+      "purl": "pkg:npm/%40esbuild/darwin-arm64@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "377ce5fa5c470a27e022570c50fe74d7a11291e4232e3ffde7d471c4d608b61220f82407227ba316e5de59b58c8274e8e1ca795d51ea14f9a9caef49eb90b562"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@esbuild"
+    },
+    {
+      "type": "library",
+      "name": "darwin-x64",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/@esbuild/darwin-x64",
+      "purl": "pkg:npm/%40esbuild/darwin-x64@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "1d0f646b82b1db5a875f0b654d455b2893809e61b58a95e17564e635788fccf7d62a95ea01255c59d9dfd9b9cbef7c208cdac55c06b7c98bc149df69cdf108a4"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@esbuild"
+    },
+    {
+      "type": "library",
+      "name": "freebsd-arm64",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/@esbuild/freebsd-arm64",
+      "purl": "pkg:npm/%40esbuild/freebsd-arm64@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "800d01c7be7dfbb26f7b4dcad52d2f90ebb92e0ffce5da2edc4b1e38651eb3c7e554e1b16e10c387f8996a87a4d7563c9adc8a3c6177bcff178679031009b37a"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@esbuild"
+    },
+    {
+      "type": "library",
+      "name": "freebsd-x64",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/@esbuild/freebsd-x64",
+      "purl": "pkg:npm/%40esbuild/freebsd-x64@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4c66cedba630db1b07cf1b5b5451845c1147d054403fb82d70f13b3f9c8fef01b2edc5cada83bb4723a12f934b8aa4e5061e3b5e1988517b867225c4a9815f05"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@esbuild"
+    },
+    {
+      "type": "library",
+      "name": "linux-arm",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/@esbuild/linux-arm",
+      "purl": "pkg:npm/%40esbuild/linux-arm@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "94f0c6c82d493c3a2ef2419ccb06346082f35a58619d18dda1fdd495ca2a6264bd125f35f0b2df2497373d75e0647ac70802acfd9d92799b4326be4cae4c6d3b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@esbuild"
+    },
+    {
+      "type": "library",
+      "name": "linux-arm64",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/@esbuild/linux-arm64",
+      "purl": "pkg:npm/%40esbuild/linux-arm64@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f1bc17edaf05821220aeea5cc5be1a5266032e9f295f4eab1a1e47a834fb6c1fbc45d7a596cea61efac51c75b624038f6546e78d4a4a4cb83a102cb3bdab3601"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@esbuild"
+    },
+    {
+      "type": "library",
+      "name": "linux-ia32",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/@esbuild/linux-ia32",
+      "purl": "pkg:npm/%40esbuild/linux-ia32@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "d32f4aadd5676cc336fef1bc29f5346f285437e1050a7cbdfbc836d36818a924953289dbb027cb8d43beac2722ee933458112dcfea0afcf2301e4cf193285aac"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@esbuild"
+    },
+    {
+      "type": "library",
+      "name": "linux-loong64",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/@esbuild/linux-loong64",
+      "purl": "pkg:npm/%40esbuild/linux-loong64@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "87ffff2ebe5af6b89bfefd461aa5d51b38cbe1332f553bfeb350cfa3141dcfb97f018bfa2c34b1748c33c64acf5b8dfca145e20edc0cd74a3d3e6c12ffa67436"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@esbuild"
+    },
+    {
+      "type": "library",
+      "name": "linux-mips64el",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/@esbuild/linux-mips64el",
+      "purl": "pkg:npm/%40esbuild/linux-mips64el@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8b246b3353f3cbd1853032ec5e7d621d49b5f2784a9cd316b1c8e6a78fa1a5a7dc663aebd966d3fff776d316869635c30581ea45c97c1e7c5b5fab9a03f78657"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@esbuild"
+    },
+    {
+      "type": "library",
+      "name": "linux-ppc64",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/@esbuild/linux-ppc64",
+      "purl": "pkg:npm/%40esbuild/linux-ppc64@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f6678cfe5457c4c8b93d252a117442b558c46411b007b3ff0f8c93f141bf9b021dcded9a578568e94e600f7f91b281d72a41c27d2c592b3983b2c565463d5040"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@esbuild"
+    },
+    {
+      "type": "library",
+      "name": "linux-riscv64",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/@esbuild/linux-riscv64",
+      "purl": "pkg:npm/%40esbuild/linux-riscv64@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "66beca478860294a560306f57f7a39ca04f4e0ccea56b18419718b9e3d796100c912b62efc11a0fb09859480ce749a743e607494bbf1148397660151add8d1d3"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@esbuild"
+    },
+    {
+      "type": "library",
+      "name": "linux-s390x",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/@esbuild/linux-s390x",
+      "purl": "pkg:npm/%40esbuild/linux-s390x@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "32c2a770e7204cdbddb6221273f8d9b3f65ff1dd1c97fb77818597f09f6e6c19d53b0964eb9508104be004e4538a58e5a085a70732ece2a8733e425c8ad23322"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@esbuild"
+    },
+    {
+      "type": "library",
+      "name": "linux-x64",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/@esbuild/linux-x64",
+      "purl": "pkg:npm/%40esbuild/linux-x64@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "baa64c4cbaffcd1fde7788c81a7c122e468798f8ce8c9be79ba4d5562b406b4f122d2f59d1533cc08471ee059b241e7f279e18b883089c3aae5b262f40b66483"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@esbuild"
+    },
+    {
+      "type": "library",
+      "name": "netbsd-arm64",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/@esbuild/netbsd-arm64",
+      "purl": "pkg:npm/%40esbuild/netbsd-arm64@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "c57c1c4eae0685133b27d03c1afe5ba1a9c78516bf43d28b5667325c709368ce3029f2295a475788ca20fcab27c73274035fa70fece879cbb3a8f9824720468e"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@esbuild"
+    },
+    {
+      "type": "library",
+      "name": "netbsd-x64",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/@esbuild/netbsd-x64",
+      "purl": "pkg:npm/%40esbuild/netbsd-x64@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2dde694e5ccfcb763019e7383ae1e1d5a095091bce5dd1fc0e04637c3cbfa2e995a2f9ae4b359f9d2260f95b5a901f429b483134ef41cd6923ea6b4ed4531791"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@esbuild"
+    },
+    {
+      "type": "library",
+      "name": "openbsd-arm64",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/@esbuild/openbsd-arm64",
+      "purl": "pkg:npm/%40esbuild/openbsd-arm64@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7c5f7a4fa2ac068fe991023de74140454f5aa463534a5646b2fd6364102570b2f530b8cb34858f0648f93654b3f1a03360a83e78daa49eb509db8401c9b791e4"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@esbuild"
+    },
+    {
+      "type": "library",
+      "name": "openbsd-x64",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/@esbuild/openbsd-x64",
+      "purl": "pkg:npm/%40esbuild/openbsd-x64@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "319c975246478d0c54bf32bbacdf032774919ab56b91ef19c91bac1e53fe92ec2a4dc7d62f2a8c384dec49c3cfc9e21737f9832487c65ef70ca8281829e92843"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@esbuild"
+    },
+    {
+      "type": "library",
+      "name": "openharmony-arm64",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/@esbuild/openharmony-arm64",
+      "purl": "pkg:npm/%40esbuild/openharmony-arm64@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ae6d185aca94491ae39dc497180ed9bfbf0d6e7c385cbebf773af6d1ccab41fed999172ca2fa5c4417610f8dcdba4df2ed72285b63b1315bf0b91be4f577404a"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@esbuild"
+    },
+    {
+      "type": "library",
+      "name": "sunos-x64",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/@esbuild/sunos-x64",
+      "purl": "pkg:npm/%40esbuild/sunos-x64@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "df0192083cae4c7414cedd2757b6e8703cbbdabda5237dd02f78240cd1a4a1ddb612c625d38b0c7f4a8b6fc96e34a4ce9a017f7831033f9045370a01287e38d7"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@esbuild"
+    },
+    {
+      "type": "library",
+      "name": "win32-arm64",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/@esbuild/win32-arm64",
+      "purl": "pkg:npm/%40esbuild/win32-arm64@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "acc98baeeafae00efe0ca9674aec2a51d44ac9ddd413ba0f2599a7963a84a6d7ac28cf30c7d27c831e6ed3ef4fab47d0416f2fa9e29e6f035775f3b23fef01b2"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@esbuild"
+    },
+    {
+      "type": "library",
+      "name": "win32-ia32",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/@esbuild/win32-ia32",
+      "purl": "pkg:npm/%40esbuild/win32-ia32@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "1e4aa79a606809b0b0c5428a34f062c62583182a50195b2b41f26854660b3d3e355d617c947b84e4de9685589ada7e28e502b9338b58af6d7cdbb7cd862e1bc9"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@esbuild"
+    },
+    {
+      "type": "library",
+      "name": "win32-x64",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/@esbuild/win32-x64",
+      "purl": "pkg:npm/%40esbuild/win32-x64@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6a5242d2e099a5316b48bd020838dc8257815cf9c2ac40214c120ba5e029eccfce160a2ab407ad7c1cd7d31334d0c52c5553e956394fb8c6d112a9d90976939c"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@esbuild"
+    },
+    {
+      "type": "library",
+      "name": "sourcemap-codec",
+      "version": "1.6.0",
+      "bom-ref": "node_modules/@jridgewell/sourcemap-codec",
+      "purl": "pkg:npm/%40jridgewell/sourcemap-codec@1.6.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4fb8dffb9ce0b191f0349e25bd0eff69ecdbca4d27357fb32555a998703b558b04c7b6bbaabe5183921bb4916a920cdee58dacaeeab545463c43cdfb39dee217"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ],
+      "group": "@jridgewell"
+    },
+    {
+      "type": "library",
+      "name": "wasm-runtime",
+      "version": "1.2.6",
+      "bom-ref": "node_modules/@napi-rs/wasm-runtime",
+      "purl": "pkg:npm/%40napi-rs/wasm-runtime@1.2.6",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "991c83984c3dfdf0835c219f2f5b1b808c3f1942b43d5c515b863080f37ad45dcb43e7d2ca80456ab255ce01b2845ea447311067415e8c3aa6e162d749ea909b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@napi-rs"
+    },
+    {
+      "type": "library",
+      "name": "types",
+      "version": "0.156.0",
+      "bom-ref": "node_modules/@oxc-project/types",
+      "purl": "pkg:npm/%40oxc-project/types@0.156.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "d43bb2838f1374935dca1101f179f52f7e9b4fd3efe8652d94a8c7c4ecacf3191a17fad0ab75c913e6c0bab48afc0808cf998616c6fbedc9fd3dbdb4f9609273"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ],
+      "group": "@oxc-project"
+    },
+    {
+      "type": "library",
+      "name": "binding-android-arm-eabi",
+      "version": "1.2.19",
+      "bom-ref": "node_modules/@rolldown/binding-android-arm-eabi",
+      "purl": "pkg:npm/%40rolldown/binding-android-arm-eabi@1.2.19",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7be11b7b4593fbdb5b5e634a3c8882f18ad6007630ba0de6ea2e29deb6461ae95f66b8b58ed2381ec953f8e66715ffce207a30585ef50d3947c1704fd92880ec"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@rolldown"
+    },
+    {
+      "type": "library",
+      "name": "binding-android-arm64",
+      "version": "1.2.19",
+      "bom-ref": "node_modules/@rolldown/binding-android-arm64",
+      "purl": "pkg:npm/%40rolldown/binding-android-arm64@1.2.19",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "84ea266eb4c9faccedd9c884cd2ee8080efc94c3c1805e54310582248c8d7e7ac8ec62e5f0762816a0a7a4bda070f39a5ccaabc86094e44c5d40ac830dc0bec8"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@rolldown"
+    },
+    {
+      "type": "library",
+      "name": "binding-darwin-arm64",
+      "version": "1.2.19",
+      "bom-ref": "node_modules/@rolldown/binding-darwin-arm64",
+      "purl": "pkg:npm/%40rolldown/binding-darwin-arm64@1.2.19",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "5e8300da9c022864d0cd48cf82d47091e747e1699785d20f293ea5ea83b17753d46cda1d188e837017a480dec40bfffec77a5f0585ffa8bd60366640aa2bf0e6"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@rolldown"
+    },
+    {
+      "type": "library",
+      "name": "binding-darwin-x64",
+      "version": "1.2.19",
+      "bom-ref": "node_modules/@rolldown/binding-darwin-x64",
+      "purl": "pkg:npm/%40rolldown/binding-darwin-x64@1.2.19",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ce8f04b124b0319098fdef9f46719a5f4d981a0bc90f4caf84d8bff61a463c0d8c27d645f1d3c2c3be5419fa48e8ea50fe6c91fdd2189a8811bea8990f44eb5e"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@rolldown"
+    },
+    {
+      "type": "library",
+      "name": "binding-freebsd-x64",
+      "version": "1.2.19",
+      "bom-ref": "node_modules/@rolldown/binding-freebsd-x64",
+      "purl": "pkg:npm/%40rolldown/binding-freebsd-x64@1.2.19",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "3bc21200e7c8d678fb02e04f777d05485e3bcfb7fb973964e69a105468228a4bd0b86101158bd6f248be5049d3f9824f9cd1a34339f7d38925b783bd15413b98"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@rolldown"
+    },
+    {
+      "type": "library",
+      "name": "binding-linux-arm-gnueabihf",
+      "version": "1.2.19",
+      "bom-ref": "node_modules/@rolldown/binding-linux-arm-gnueabihf",
+      "purl": "pkg:npm/%40rolldown/binding-linux-arm-gnueabihf@1.2.19",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "fe56026dae4d3b4caae12d2318c1fc41306d92f431a178e8416cc5e41716a7d32307d8f15510f51900cda1f9158dc3a3df40d6ca12c837fe0e7bad092b368e37"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@rolldown"
+    },
+    {
+      "type": "library",
+      "name": "binding-linux-arm64-gnu",
+      "version": "1.2.19",
+      "bom-ref": "node_modules/@rolldown/binding-linux-arm64-gnu",
+      "purl": "pkg:npm/%40rolldown/binding-linux-arm64-gnu@1.2.19",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a66fdaa453019d26c56f73ba9c6e691ced62a87859ae31831448d29bea2df49d7b5d73ef1fd2fdd32e61fa381f1c213e41d96cbf2f2a284714e152b18230febc"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@rolldown"
+    },
+    {
+      "type": "library",
+      "name": "binding-linux-arm64-musl",
+      "version": "1.2.19",
+      "bom-ref": "node_modules/@rolldown/binding-linux-arm64-musl",
+      "purl": "pkg:npm/%40rolldown/binding-linux-arm64-musl@1.2.19",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2b54a6429dc51627219fca2aacd230bc5a19e7072f8c2ee0a01ce968c36f2dff4565cf9007f42f2e69e92598000061e20fdf34b4ff056599d79362bde2bbe5c6"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@rolldown"
+    },
+    {
+      "type": "library",
+      "name": "binding-linux-ppc64-gnu",
+      "version": "1.2.19",
+      "bom-ref": "node_modules/@rolldown/binding-linux-ppc64-gnu",
+      "purl": "pkg:npm/%40rolldown/binding-linux-ppc64-gnu@1.2.19",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "234c700f9ee33ffdc0efee543d98a7db0f18ed71c4984339ceaa5864e710e39325356ead5095338b2995df246beeb2f8bf0c9f11c46c464b02e1aeca734f29e5"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@rolldown"
+    },
+    {
+      "type": "library",
+      "name": "binding-linux-s390x-gnu",
+      "version": "1.2.19",
+      "bom-ref": "node_modules/@rolldown/binding-linux-s390x-gnu",
+      "purl": "pkg:npm/%40rolldown/binding-linux-s390x-gnu@1.2.19",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "06bb441d3db848d5e3f47897ab2facfe45e24a2406b7a10a08f525462ac0a088a85712869db5c150491b6404807a2ee2649074fd89e6fb424fd34229c7b0274b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@rolldown"
+    },
+    {
+      "type": "library",
+      "name": "binding-linux-x64-gnu",
+      "version": "1.2.19",
+      "bom-ref": "node_modules/@rolldown/binding-linux-x64-gnu",
+      "purl": "pkg:npm/%40rolldown/binding-linux-x64-gnu@1.2.19",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ae6ef9ffd0e41ca794d969c0f30e17f785866202e50c21427e4402fb86e0b952660bf8ef0d1bf607edb02ce621c84d1f56ebfbfff0a4937f4ea0eb9fc82bbbe9"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@rolldown"
+    },
+    {
+      "type": "library",
+      "name": "binding-linux-x64-musl",
+      "version": "1.2.19",
+      "bom-ref": "node_modules/@rolldown/binding-linux-x64-musl",
+      "purl": "pkg:npm/%40rolldown/binding-linux-x64-musl@1.2.19",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8ab87fe3e89814ce06033a65b8312b823cfcf5b8fa343b6aa8c006ffa3b52c6dfc11ddcda7279bcc2a5c54d9055bcba1cbeff7fc1a1c52f9d70d1df709759ef4"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@rolldown"
+    },
+    {
+      "type": "library",
+      "name": "binding-openharmony-arm64",
+      "version": "1.2.19",
+      "bom-ref": "node_modules/@rolldown/binding-openharmony-arm64",
+      "purl": "pkg:npm/%40rolldown/binding-openharmony-arm64@1.2.19",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f8a59358da0fb7e09f4aaf780a271e5aedf23c4f90ce4686fa984fcb3f46eb4b6664bc1f424700e007a4b1a7f3bc9030e29be0d6671de5ad53914a95bf4b3824"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@rolldown"
+    },
+    {
+      "type": "library",
+      "name": "binding-wasm32-wasi",
+      "version": "1.2.19",
+      "bom-ref": "node_modules/@rolldown/binding-wasm32-wasi",
+      "purl": "pkg:npm/%40rolldown/binding-wasm32-wasi@1.2.19",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ec41feb243ac979aa95a72b4bf36a68091613afd5cc31429b319bcb48f3cdcaf5fbabe5cdbba7cabcedfcc43ba05b04f69b036ffeb3fcd1eb7fe92dcd77ee23a"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@rolldown"
+    },
+    {
+      "type": "library",
+      "name": "binding-win32-arm64-msvc",
+      "version": "1.2.19",
+      "bom-ref": "node_modules/@rolldown/binding-win32-arm64-msvc",
+      "purl": "pkg:npm/%40rolldown/binding-win32-arm64-msvc@1.2.19",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "dd0d5883543bb44bc15a865fe6b16f1bf18a6503e0c1faeefa9e3005a8c37c9141b344870a92fef9d7d38d6f60c8029dd53ed9a4862f75a51ac7b3dafc884555"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@rolldown"
+    },
+    {
+      "type": "library",
+      "name": "binding-win32-x64-msvc",
+      "version": "1.2.19",
+      "bom-ref": "node_modules/@rolldown/binding-win32-x64-msvc",
+      "purl": "pkg:npm/%40rolldown/binding-win32-x64-msvc@1.2.19",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "cbfb2a45173a77b8440b33857399f72d27aa72d988a7d98c8d8d4aab8b35e2e2cf77f2d9e33ee2d73ad6e9f32da7698f7ae4080b87ba50b31cc10ccca26a906a"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@rolldown"
+    },
+    {
+      "type": "library",
+      "name": "pluginutils",
+      "version": "1.1.1",
+      "bom-ref": "node_modules/@rolldown/pluginutils",
+      "purl": "pkg:npm/%40rolldown/pluginutils@1.1.1",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "825148243bcb343b49853f6aacc1562cf6ef4beb24c60b782f42bc122d98b6784fcac0099ec23b9f2c522712a3e000de297d0e2e30b89ed464c292cea12debc0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ],
+      "group": "@rolldown"
+    },
+    {
+      "type": "library",
+      "name": "spec",
+      "version": "1.1.0",
+      "bom-ref": "node_modules/@standard-schema/spec",
+      "purl": "pkg:npm/%40standard-schema/spec@1.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "976685cb98c02e19e21b91e0aab0fa8d72e2feb516acabea37fa89c7aca826c80a85b95577e8aaa94e110976af9bf8cf8adc83a394c2bca327a632a73ab8b2d3"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ],
+      "group": "@standard-schema"
+    },
+    {
+      "type": "library",
+      "name": "wasm-util",
+      "version": "0.10.5",
+      "bom-ref": "node_modules/@tybys/wasm-util",
+      "purl": "pkg:npm/%40tybys/wasm-util@0.10.5",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "74e18e3f195a355f86d38ea667337ef42d1d01c41979229c5e255a3344d8cbf2cce2db539a04810f161fa2f71823c126dfe7806e2018a6f58b3aff3e65544928"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ],
+      "group": "@tybys"
+    },
+    {
+      "type": "library",
+      "name": "chai",
+      "version": "5.2.3",
+      "bom-ref": "node_modules/@types/chai",
+      "purl": "pkg:npm/%40types/chai@5.2.3",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "330e79f28780f5f15bbfae7fcb8987b570ecf5b3e714c6402ff8f174f154a4e1c72175fdd667201076d2e4b6a1afea7064547c03b19095e456788e9c1850b650"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ],
+      "group": "@types"
+    },
+    {
+      "type": "library",
+      "name": "deep-eql",
+      "version": "4.0.2",
+      "bom-ref": "node_modules/@types/deep-eql",
+      "purl": "pkg:npm/%40types/deep-eql@4.0.2",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "73d87d75554c8a030f7386f04ef0b9771aada8967040f78fb168cf96948e9e88dba2bea91aa764e78d657c0ec0a8542be6907505176ad23b98f5d6fcd41c3217"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ],
+      "group": "@types"
+    },
+    {
+      "type": "library",
+      "name": "estree",
+      "version": "1.0.10",
+      "bom-ref": "node_modules/@types/estree",
+      "purl": "pkg:npm/%40types/estree@1.0.10",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "953c8e32739c991073742bfaff8cd4642ac4855d31aea422519059b5571b98b1c15ca2e737cabcf6fff029117f4341dbc15b2a6c81b7a391c3a0597db1db8cfa"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ],
+      "group": "@types"
+    },
+    {
+      "type": "library",
+      "name": "node",
+      "version": "22.20.5",
+      "bom-ref": "node_modules/@types/node",
+      "purl": "pkg:npm/%40types/node@22.20.5",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "536f8336bfb04a3a6c4d2ff0646607abb19cc1fb9298a88abe83ef2b6db3c13951854f75c8e9e2378a914792a1223be27fbcacc3f773fe12a67c31f4462b3868"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ],
+      "group": "@types"
+    },
+    {
+      "type": "library",
+      "name": "react",
+      "version": "19.3.0",
+      "bom-ref": "node_modules/@types/react",
+      "purl": "pkg:npm/%40types/react@19.3.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "374ac50ae1fd628c46f7f9bad65f4c7e924a7e62ce554d1e9bb8a9233e9346049292f45e2c1f6f2fce4607ecabf01b3995eaa9be0f7a252c05e194b5b38be242"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ],
+      "group": "@types"
+    },
+    {
+      "type": "library",
+      "name": "react-dom",
+      "version": "19.3.0",
+      "bom-ref": "node_modules/@types/react-dom",
+      "purl": "pkg:npm/%40types/react-dom@19.3.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "648edb538da66575ca1e7fea34b130d88adb888354ed7e7ebdf81d8b10479023696165e32a07d0fcffaec866f90a338b07d51c9d37a0debca542d5768729b8e1"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ],
+      "group": "@types"
+    },
+    {
+      "type": "library",
+      "name": "expect",
+      "version": "4.1.12",
+      "bom-ref": "node_modules/@vitest/expect",
+      "purl": "pkg:npm/%40vitest/expect@4.1.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "bc5953b7e604bbd581a4d8dd19ac8d9a5315ceb58f8b5facbfce77ffbb76154ee1a4ee6000504a1f3426902ab95e3a6bf9ebde805dbdf782d04f7845de6465a9"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ],
+      "group": "@vitest"
+    },
+    {
+      "type": "library",
+      "name": "pretty-format",
+      "version": "4.1.12",
+      "bom-ref": "node_modules/@vitest/pretty-format",
+      "purl": "pkg:npm/%40vitest/pretty-format@4.1.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "5d6f4ef3e331c785690ad91874c24b650430b15af23fdc24edc3ca0f1b5715fc126a4eb2461e7ed9f7a9fd8d1717f12506f247abc6dc61d8ba69eb9a8b4a2964"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ],
+      "group": "@vitest"
+    },
+    {
+      "type": "library",
+      "name": "runner",
+      "version": "4.1.12",
+      "bom-ref": "node_modules/@vitest/runner",
+      "purl": "pkg:npm/%40vitest/runner@4.1.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "34a955282af942709ef238a374c9e69291c753e593aa22c547a1b4a478e2f6e4635caf71265d64d674f0e85de938e8f63c372c0edd86290308ef022c693e3dd7"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ],
+      "group": "@vitest"
+    },
+    {
+      "type": "library",
+      "name": "snapshot",
+      "version": "4.1.12",
+      "bom-ref": "node_modules/@vitest/snapshot",
+      "purl": "pkg:npm/%40vitest/snapshot@4.1.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "928d72d5081bfec97343d9abf9bf3d0aeaae77c586d532adb0f0fcafb65405dbd5386b7ce407f61f00aa1ee8eb87026af7986cffd44cedf7003e0e7ba35be5cf"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ],
+      "group": "@vitest"
+    },
+    {
+      "type": "library",
+      "name": "spy",
+      "version": "4.1.12",
+      "bom-ref": "node_modules/@vitest/spy",
+      "purl": "pkg:npm/%40vitest/spy@4.1.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "446abdc7824d18d4d91c4271bcdd284a2263792084c66d27da064a28964763d717e40540e8ced52482c14f7649fed27fd09f6e593edf11357dfdbb688bffef4a"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ],
+      "group": "@vitest"
+    },
+    {
+      "type": "library",
+      "name": "utils",
+      "version": "4.1.12",
+      "bom-ref": "node_modules/@vitest/utils",
+      "purl": "pkg:npm/%40vitest/utils@4.1.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4376b05ebc0e7c457ea9cdd698ee4e372134c8eed0d6043dfe8c87c462d9fe997b37734efd9ceda90c0a2eec0c915f8203525848878ede09079d10c8a3801568"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ],
+      "group": "@vitest"
+    },
+    {
+      "type": "library",
+      "name": "assertion-error",
+      "version": "2.0.1",
+      "bom-ref": "node_modules/assertion-error",
+      "purl": "pkg:npm/assertion-error@2.0.1",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2338bc45071f7ea09e3558058a02a58b5b2c92521ba479c261ce809275c662807a82b26ac9e6f2ee3bf5d895108264c09c80e76dc935bb192c4f87733773d604"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "chai",
+      "version": "6.3.0",
+      "bom-ref": "node_modules/chai",
+      "purl": "pkg:npm/chai@6.3.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "5d602dc09e8e1cefad8f410a0acd18d946a69f23b1b1e65696d538c76536c21f20e008a0763c2fb548ef2cfdadaa403f6afc4712dcf135aa86abf6063707242a"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "convert-source-map",
+      "version": "2.0.0",
+      "bom-ref": "node_modules/convert-source-map",
+      "purl": "pkg:npm/convert-source-map@2.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2afa78e7d1eb576144275080b22d4abbe318de46ac1f5f53172913cf6c5698c7aae9b936354dd75ef7c9f90eb59b4c64b56c2dfb51d261fdc966c4e6b3769126"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "csstype",
+      "version": "3.2.3",
+      "bom-ref": "node_modules/csstype",
+      "purl": "pkg:npm/csstype@3.2.3",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "cf51c629c632db103c00641fc2b9f43c0cbe3c1ed7fc64a3dd45495bda8aca7e37c566be825e675e6538aaa2cc4735952c50bc2aeb145fc4ffd240a2398a4021"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "detect-libc",
+      "version": "2.1.2",
+      "bom-ref": "node_modules/detect-libc",
+      "purl": "pkg:npm/detect-libc@2.1.2",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "06d8f604e38ef37a375b21f9f5ef0c817b3111055c6ab9143a9118aee6c1d2eaf09cdd74c90dfae2bb22072535d67665a966199b4e62fe87fb8a8e26ce2841b5"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "es-module-lexer",
+      "version": "2.3.2",
+      "bom-ref": "node_modules/es-module-lexer",
+      "purl": "pkg:npm/es-module-lexer@2.3.2",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a681c6a4e4400688c926e72757d29b39abc44d6f250559e98645bbec4479fc1439173ee85d2a0235e93b207def4799d18ddb04cfddba89b1585fc2ad2d099dcb"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "esbuild",
+      "version": "0.25.12",
+      "bom-ref": "node_modules/esbuild",
+      "purl": "pkg:npm/esbuild@0.25.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6db3c1618aed65b92de8eb3a1624cb093171beae2db7724a6a5975bd1c2c840ddf755cedb0b01ab45699a1b864042f3f06b3deb686b4a24b18a0a5e81b8af226"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "true"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "estree-walker",
+      "version": "3.0.3",
+      "bom-ref": "node_modules/estree-walker",
+      "purl": "pkg:npm/estree-walker@3.0.3",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ed150a7d781230c933b7a66e5e6a9aa4ebab2c63cf7e08fa97db9167b9511a896f934cb6ca871cdf92dd731282e4f419767d8332a8a8010d8da1672b4ca9a6ea"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "expect-type",
+      "version": "1.4.0",
+      "bom-ref": "node_modules/expect-type",
+      "purl": "pkg:npm/expect-type@1.4.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "29f61b9a9466d156cb8c4bd56bdc86c028bd188df8c6f8bb03f1d761640eeb90920f6bb731ccd4252bb05ca148c651ac801422cd5f6ae49f4d1e3e151b49fea4"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "fdir",
+      "version": "6.5.0",
+      "bom-ref": "node_modules/fdir",
+      "purl": "pkg:npm/fdir@6.5.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "b486d8b596ee70eb340511aa3c992c84951874bf920c7edd54cf208f2f84469dd60148cb105244fb4da46a7c87b708d63a7c2b298062c0098cd29e242c90275e"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "fsevents",
+      "version": "2.3.3",
+      "bom-ref": "node_modules/fsevents",
+      "purl": "pkg:npm/fsevents@2.3.3",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e71a037d7f9f2fb7da0139da82658fa5b16dc21fd1efb5a630caaa1c64bae42defbc1d181eb805f81d58999df8e35b4c8f99fade4d36d765cda09c339617df43"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "true"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "lightningcss",
+      "version": "1.33.0",
+      "bom-ref": "node_modules/lightningcss",
+      "purl": "pkg:npm/lightningcss@1.33.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "5a4503ae88ee26cd3192019fdae756c5adf21814713edc54901efd8ba68264b46073b3ccf1f65ef53a2c7cf0dcbc4a5065bb850129c762644b04b51b98b38820"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "lightningcss-android-arm64",
+      "version": "1.33.0",
+      "bom-ref": "node_modules/lightningcss-android-arm64",
+      "purl": "pkg:npm/lightningcss-android-arm64@1.33.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "804a514da94a768b29e016fca96b5cda23a013949e2079694b5ba9f5b16adb003262197551d4ce6d88877bdf3310cf5242f4a8a906752100f424da60dcc979a6"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "lightningcss-darwin-arm64",
+      "version": "1.33.0",
+      "bom-ref": "node_modules/lightningcss-darwin-arm64",
+      "purl": "pkg:npm/lightningcss-darwin-arm64@1.33.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "49c89acfc79e9cd4ca9fd6f7b7bfb1af48a94e9f58c4a418e27a704379ab46e2f404054704bc99c687e168a04056dce6b5167fcd3ca8d3fb68e01d6e586fc38e"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "lightningcss-darwin-x64",
+      "version": "1.33.0",
+      "bom-ref": "node_modules/lightningcss-darwin-x64",
+      "purl": "pkg:npm/lightningcss-darwin-x64@1.33.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "67950f031ceb8e558d3721b2ea2eb9709cf3be02790f74fac0cbecfa05a963d77ba9184036bc6a029e8b871220661584c35f117c94c6711c63b8b201afe9bc5d"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "lightningcss-freebsd-x64",
+      "version": "1.33.0",
+      "bom-ref": "node_modules/lightningcss-freebsd-x64",
+      "purl": "pkg:npm/lightningcss-freebsd-x64@1.33.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "41033f4e2fe141a8c9c0263e4625ae099f6c76d23f5d093b9c32b9bc2f2491dc22c5ecce94382f0f1efe453f908cae857054f8329b2ea019c7228fcedd2b5146"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "lightningcss-linux-arm-gnueabihf",
+      "version": "1.33.0",
+      "bom-ref": "node_modules/lightningcss-linux-arm-gnueabihf",
+      "purl": "pkg:npm/lightningcss-linux-arm-gnueabihf@1.33.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "37b15505eea24b6e0c94ce91ff84414f11a14217991aceed890f54df652d17be4dccfe50ef158f46a2c108ac65450464deb6358c220f2f3c7b5b33a1b942112d"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "lightningcss-linux-arm64-gnu",
+      "version": "1.33.0",
+      "bom-ref": "node_modules/lightningcss-linux-arm64-gnu",
+      "purl": "pkg:npm/lightningcss-linux-arm64-gnu@1.33.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8f6bff8ad9b2e0794dc6573abe829762006a362d0d8362d2860e33ec6b9fa4482cd393fedacb815728bd23a607ab9ba8545c7d1138a7dde08484b5725c64272a"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "lightningcss-linux-arm64-musl",
+      "version": "1.33.0",
+      "bom-ref": "node_modules/lightningcss-linux-arm64-musl",
+      "purl": "pkg:npm/lightningcss-linux-arm64-musl@1.33.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ca23b944e32e6108176c2eb4ca3654e4261215918a5cbd071404d7b7d987267d7ecd6e79a02b4c23d35f7158582cc1432fb815ee804fa27fc498c3068363afb5"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "lightningcss-linux-x64-gnu",
+      "version": "1.33.0",
+      "bom-ref": "node_modules/lightningcss-linux-x64-gnu",
+      "purl": "pkg:npm/lightningcss-linux-x64-gnu@1.33.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6abf89bbb2e670dd09a381692f88691726f0346f7fdc0fc1af9296da7da3c8e0e0dcc1195da0d800375e9a8352f810cd7cc80abf29492e3e12e6dc9101cb6e02"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "lightningcss-linux-x64-musl",
+      "version": "1.33.0",
+      "bom-ref": "node_modules/lightningcss-linux-x64-musl",
+      "purl": "pkg:npm/lightningcss-linux-x64-musl@1.33.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4588986e4a24c34b6b7caaaacdf179e658229f010fac3dce2437d3b89cc5b3530aea21670de9dacf57ea2cbb57e084c6dce92d2505ce7936b0d5ac2b0409593f"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "lightningcss-win32-arm64-msvc",
+      "version": "1.33.0",
+      "bom-ref": "node_modules/lightningcss-win32-arm64-msvc",
+      "purl": "pkg:npm/lightningcss-win32-arm64-msvc@1.33.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "d4af8c3df2d2155a69873a5d6df92195693ac01ad339b0734b64fa75bd743cd399811f46a15b005b3c0dcae8546186d3a76de3fb846b9dc7ee8d9e2e0335efc0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "lightningcss-win32-x64-msvc",
+      "version": "1.33.0",
+      "bom-ref": "node_modules/lightningcss-win32-x64-msvc",
+      "purl": "pkg:npm/lightningcss-win32-x64-msvc@1.33.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "3a5108083c7f5e5d05a92a786ebcbccc59c2bc6a628371a5e200aabaf6301eea892840b5fa7f4d8039e216fa871a632fd5992a0c9ac3a8a292ca44c35fe7a1b8"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "magic-string",
+      "version": "0.30.21",
+      "bom-ref": "node_modules/magic-string",
+      "purl": "pkg:npm/magic-string@0.30.21",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "bddd85e1853211728670b1e8abe4c4c828f1b9e49e1e7171cb28cda7cd328345d5e2f5219c37abfe5bef96a33f6ab0796d740de4adbfde88a7c82472c7c4f609"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "nanoid",
+      "version": "3.3.20",
+      "bom-ref": "node_modules/nanoid",
+      "purl": "pkg:npm/nanoid@3.3.20",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "b8a760d86dc63422909fd6f260ea716c6aab4f67c63b9291b7927ff1bde9a24f2b4faab119617a871332262118b407fe155c98b83f6145a0ea5f9b8f15827865"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "obug",
+      "version": "2.2.1",
+      "bom-ref": "node_modules/obug",
+      "purl": "pkg:npm/obug@2.2.1",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "5ebb2b853e6cc9bb4a23ac1a92bd923ce9466565986d45d9edad234fcfd039e00f6aefb55ff6d27a035ee5847be6826611941b2a78a7822ae618e10908893ad5"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "pathe",
+      "version": "2.0.3",
+      "bom-ref": "node_modules/pathe",
+      "purl": "pkg:npm/pathe@2.0.3",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "5948c6700a8fd6041a72841ef8e049b0503b2dde03c97b9422367971cef970b1ef27b76d36c4ee8298712000f0b294be02b68051e3c22ab495b4f2c58ff17cf3"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "picocolors",
+      "version": "1.1.1",
+      "bom-ref": "node_modules/picocolors",
+      "purl": "pkg:npm/picocolors@1.1.1",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "c5c787dac9e1b5be4cf658aa0ec984c39ea57b7efa993664117fe311bfd1c4d1727a036e97b78db250973fd1438ff2dcbb45fc284c8c71e3f69eda5a1eb0c454"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "picomatch",
+      "version": "4.0.7",
+      "bom-ref": "node_modules/picomatch",
+      "purl": "pkg:npm/picomatch@4.0.7",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a9c26ef3c436216a89b030f9dbd24a31dc069bf76f2275b81ef427470887f49b62849bf318eb1c0ed1c4df1d6904a794393cac43c91598b9c9da426eef285c18"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "postcss",
+      "version": "8.5.33",
+      "bom-ref": "node_modules/postcss",
+      "purl": "pkg:npm/postcss@8.5.33",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4551c453dfcfa751678ebfcca4026c668003ba408a85f222d793ae9c46221a4b489182e43d5bc2d6c8a85a89460d2ed7072313c7d9bf2066eba3426cd77ce19d"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "react",
+      "version": "19.3.1",
+      "bom-ref": "node_modules/react",
+      "purl": "pkg:npm/react@19.3.1",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "40d85676dee7ae05565901b9f10b86b004778efdc76dee266f8bf3ef0d9cb271dabdc89926075ad423cd6a5745e9e571bfdd2e7778d45e92a51cbebd80edfccb"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "react-dom",
+      "version": "19.3.1",
+      "bom-ref": "node_modules/react-dom",
+      "purl": "pkg:npm/react-dom@19.3.1",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6346c0473e77961102d4d302012b34fe3f9f681ff3aaddd1f21a6f8357bcfbad59549e142f451d0b87016d77d931c22e86b7e07882d32def9978109abd03ed29"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "rolldown",
+      "version": "1.2.19",
+      "bom-ref": "node_modules/rolldown",
+      "purl": "pkg:npm/rolldown@1.2.19",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "408895d49f5dd29ccde2379e4c7e2c8cfcb4019e9c032d9c1b41317a8135f94f11be3fa1477818928931d186de50d1a566a890249daeb5c1137b4a0a5f0cecb8"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "scheduler",
+      "version": "0.28.0",
+      "bom-ref": "node_modules/scheduler",
+      "purl": "pkg:npm/scheduler@0.28.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8eea2b7c2988908c3cb53fa9e415d29ba3c98d017fc9c11898acb3511088b7f45a64884bf8fba56d0f58bb6cf51dd3890dda834e5c40d7ec4a0661d726c73303"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "siginfo",
+      "version": "2.0.0",
+      "bom-ref": "node_modules/siginfo",
+      "purl": "pkg:npm/siginfo@2.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "c9bc7458ed7ff1b4812c459766f11dee0316dd29f7245956dd3bd7d674446c32d135035a78d37c58ad26781c0f74068e23b4ed4514499ff12cd7386bac21eeee"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "source-map-js",
+      "version": "1.2.2",
+      "bom-ref": "node_modules/source-map-js",
+      "purl": "pkg:npm/source-map-js@1.2.2",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2868fff18e37c77e5a6550edb7e27898ad61a0b18750b3187d290e0c93508cd0c2de85b53ea3e8c4cc28d292d4b1633f5041b338dfcdc5e1f2c047cd5cd3f757"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "stackback",
+      "version": "0.0.2",
+      "bom-ref": "node_modules/stackback",
+      "purl": "pkg:npm/stackback@0.0.2",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "d573091397d0a358c61fa63fede6e7c0f3811242049d3e10177d9de51d7e557757bde334201309b7ccdf6b15f53f7421570ad87bee7bebe8e400db524b69816f"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "std-env",
+      "version": "4.3.0",
+      "bom-ref": "node_modules/std-env",
+      "purl": "pkg:npm/std-env@4.3.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "3ad53f1204359089b92b0a90a410ba644317ad946e8b5d70f3381f4d6a7c71d3bd07c39a3ec6c0f1b4c73b63fe1cda3556551318c541c0f87276eea9a1e5e26a"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "tinybench",
+      "version": "2.9.0",
+      "bom-ref": "node_modules/tinybench",
+      "purl": "pkg:npm/tinybench@2.9.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "d3e0d4bea58c55a94b9a16ba96be240fc88030ad47cd5d3f68a9c2b566fdbfdeb8d539cffcc15becf7366f1a314234d7004aebc9756050e7efd98a8d965a867a"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "tinyexec",
+      "version": "1.3.1",
+      "bom-ref": "node_modules/tinyexec",
+      "purl": "pkg:npm/tinyexec@1.3.1",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "182bc1ddaa32b3de88b8314131c4c1e3a24e47a99d32d013a2ac225bc2655a1b288759a11e2ff19fdb2cfc383b379e791a227212ddaace81bf3470b033a87510"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "tinyglobby",
+      "version": "0.2.17",
+      "bom-ref": "node_modules/tinyglobby",
+      "purl": "pkg:npm/tinyglobby@0.2.17",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "c1747f758a5ca8a99f5a911d66388a24ec023459dd0f40cc9eb5bf7188d51adb449017d581c2c51e836b963e3b9a339589cf72c8dbbae5a96c805e0d4324dada"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "tinyrainbow",
+      "version": "3.2.0",
+      "bom-ref": "node_modules/tinyrainbow",
+      "purl": "pkg:npm/tinyrainbow@3.2.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2e03b70fdc99263029522b947e5f62140c2bb5a5f8fa5a24df0248aadb46a0a08795652a1ea6d0a67c427fcd8bf058e02ac878886a3bf21a89c202fc17a4e8d8"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "tslib",
+      "version": "2.9.1",
+      "bom-ref": "node_modules/tslib",
+      "purl": "pkg:npm/tslib@2.9.1",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6b8531f552ae20c1ec392ec435b12aea12b66466084f6ed1b65d04e1e0fd2aac3184a89078c644ffdc5bdc8758c166923b220140b1318508170d3628882c6758"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "typescript",
+      "version": "5.9.3",
+      "bom-ref": "node_modules/typescript",
+      "purl": "pkg:npm/typescript@5.9.3",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8e5d6f6733c38a72ebf5e52ddc9feded5e8580d130f508ef04f772b33f4a7d00c3e357d0ac2d98e2f290762694a454f86d795bd511e12e9a7cc2d9ba3394e04b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "undici-types",
+      "version": "6.21.0",
+      "bom-ref": "node_modules/undici-types",
+      "purl": "pkg:npm/undici-types@6.21.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8b00d9aa0d10006ae0f516afe47e27d0ceb87379a4479f5c27ac10a7eec2e2723482c984c5a79d6982cd3b8e1e4f802d041c236d38863cc96dd8c7744fd1fd25"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "vitest",
+      "version": "4.1.12",
+      "bom-ref": "node_modules/vitest",
+      "purl": "pkg:npm/vitest@4.1.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e5e59dcf6c9bdda8f1585dc2f02e138e45e5ec51a6de7d84fd595acc02eb407ccaee760c486167099b68d1b6cf365efb03090e6552e4d189c101e8d4bb436258"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "mocker",
+      "version": "4.1.12",
+      "bom-ref": "node_modules/vitest/node_modules/@vitest/mocker",
+      "purl": "pkg:npm/%40vitest/mocker@4.1.12",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7ca4a1369299ceea5666e634cfb7a0c9dbcbd2ca96e08344641104c4c04c01aea2ce510d1151f0a1781d69309a059e5fc25af8c5fda8d705c2f379fd4693be34"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ],
+      "group": "@vitest"
+    },
+    {
+      "type": "library",
+      "name": "vite",
+      "version": "8.3.8",
+      "bom-ref": "node_modules/vitest/node_modules/vite",
+      "purl": "pkg:npm/vite@8.3.8",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2f33a7de1f6b1bfd2f84b757ad5e3227840503d784a2a0a5f98c7e90625deda07dc3a9df3605472926302cf6541ebcf86466beb7e9178d5f62b6f7070cb428b8"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "why-is-node-running",
+      "version": "2.3.0",
+      "bom-ref": "node_modules/why-is-node-running",
+      "purl": "pkg:npm/why-is-node-running@2.3.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "854ae669605d543731bd8aa7ca1d3dcee9cacd13968db65388dcbc741123912ede8440d089b5c9ed7be59ad6f0b9372552223237e0b25d00f8566928f1f366f3"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "zod",
+      "version": "4.6.7",
+      "bom-ref": "node_modules/zod",
+      "purl": "pkg:npm/zod@4.6.7",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "83c5b60f6914e9af2e9ed734e777d7d6e5412b333bcaa0315bfdf3c24f37fba472176f9228eb95f9cd30043854c335753da19aa66647fab99c5333dffb7086c2"
+        }
+      ],
+      "properties": [
+        {
+          "name": "npm:hasInstallScript",
+          "value": "false"
+        },
+        {
+          "name": "npm:optional",
+          "value": "false"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "root",
+      "dependsOn": [
+        "node_modules/@types/node",
+        "node_modules/@types/react",
+        "node_modules/@types/react-dom",
+        "node_modules/esbuild",
+        "node_modules/react",
+        "node_modules/react-dom",
+        "node_modules/typescript",
+        "node_modules/vitest",
+        "node_modules/zod"
+      ]
+    },
+    {
+      "ref": "node_modules/@emnapi/core",
+      "dependsOn": [
+        "node_modules/@emnapi/wasi-threads",
+        "node_modules/tslib"
+      ]
+    },
+    {
+      "ref": "node_modules/@emnapi/runtime",
+      "dependsOn": [
+        "node_modules/tslib"
+      ]
+    },
+    {
+      "ref": "node_modules/@emnapi/wasi-threads",
+      "dependsOn": [
+        "node_modules/tslib"
+      ]
+    },
+    {
+      "ref": "node_modules/@esbuild/aix-ppc64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/android-arm",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/android-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/android-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/darwin-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/darwin-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/freebsd-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/freebsd-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/linux-arm",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/linux-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/linux-ia32",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/linux-loong64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/linux-mips64el",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/linux-ppc64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/linux-riscv64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/linux-s390x",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/linux-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/netbsd-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/netbsd-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/openbsd-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/openbsd-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/openharmony-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/sunos-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/win32-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/win32-ia32",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/win32-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@jridgewell/sourcemap-codec",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@napi-rs/wasm-runtime",
+      "dependsOn": [
+        "node_modules/@tybys/wasm-util"
+      ]
+    },
+    {
+      "ref": "node_modules/@oxc-project/types",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rolldown/binding-android-arm-eabi",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rolldown/binding-android-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rolldown/binding-darwin-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rolldown/binding-darwin-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rolldown/binding-freebsd-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rolldown/binding-linux-arm-gnueabihf",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rolldown/binding-linux-arm64-gnu",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rolldown/binding-linux-arm64-musl",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rolldown/binding-linux-ppc64-gnu",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rolldown/binding-linux-s390x-gnu",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rolldown/binding-linux-x64-gnu",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rolldown/binding-linux-x64-musl",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rolldown/binding-openharmony-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rolldown/binding-wasm32-wasi",
+      "dependsOn": [
+        "node_modules/@emnapi/core",
+        "node_modules/@emnapi/runtime",
+        "node_modules/@napi-rs/wasm-runtime"
+      ]
+    },
+    {
+      "ref": "node_modules/@rolldown/binding-win32-arm64-msvc",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rolldown/binding-win32-x64-msvc",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rolldown/pluginutils",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@standard-schema/spec",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@tybys/wasm-util",
+      "dependsOn": [
+        "node_modules/tslib"
+      ]
+    },
+    {
+      "ref": "node_modules/@types/chai",
+      "dependsOn": [
+        "node_modules/@types/deep-eql",
+        "node_modules/assertion-error"
+      ]
+    },
+    {
+      "ref": "node_modules/@types/deep-eql",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@types/estree",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@types/node",
+      "dependsOn": [
+        "node_modules/undici-types"
+      ]
+    },
+    {
+      "ref": "node_modules/@types/react",
+      "dependsOn": [
+        "node_modules/csstype"
+      ]
+    },
+    {
+      "ref": "node_modules/@types/react-dom",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@vitest/expect",
+      "dependsOn": [
+        "node_modules/@standard-schema/spec",
+        "node_modules/@types/chai",
+        "node_modules/@vitest/spy",
+        "node_modules/@vitest/utils",
+        "node_modules/chai",
+        "node_modules/tinyrainbow"
+      ]
+    },
+    {
+      "ref": "node_modules/@vitest/pretty-format",
+      "dependsOn": [
+        "node_modules/tinyrainbow"
+      ]
+    },
+    {
+      "ref": "node_modules/@vitest/runner",
+      "dependsOn": [
+        "node_modules/@vitest/utils",
+        "node_modules/pathe"
+      ]
+    },
+    {
+      "ref": "node_modules/@vitest/snapshot",
+      "dependsOn": [
+        "node_modules/@vitest/pretty-format",
+        "node_modules/@vitest/utils",
+        "node_modules/magic-string",
+        "node_modules/pathe"
+      ]
+    },
+    {
+      "ref": "node_modules/@vitest/spy",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@vitest/utils",
+      "dependsOn": [
+        "node_modules/@vitest/pretty-format",
+        "node_modules/convert-source-map",
+        "node_modules/tinyrainbow"
+      ]
+    },
+    {
+      "ref": "node_modules/assertion-error",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/chai",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/convert-source-map",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/csstype",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/detect-libc",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/es-module-lexer",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/esbuild",
+      "dependsOn": [
+        "node_modules/@esbuild/aix-ppc64",
+        "node_modules/@esbuild/android-arm",
+        "node_modules/@esbuild/android-arm64",
+        "node_modules/@esbuild/android-x64",
+        "node_modules/@esbuild/darwin-arm64",
+        "node_modules/@esbuild/darwin-x64",
+        "node_modules/@esbuild/freebsd-arm64",
+        "node_modules/@esbuild/freebsd-x64",
+        "node_modules/@esbuild/linux-arm",
+        "node_modules/@esbuild/linux-arm64",
+        "node_modules/@esbuild/linux-ia32",
+        "node_modules/@esbuild/linux-loong64",
+        "node_modules/@esbuild/linux-mips64el",
+        "node_modules/@esbuild/linux-ppc64",
+        "node_modules/@esbuild/linux-riscv64",
+        "node_modules/@esbuild/linux-s390x",
+        "node_modules/@esbuild/linux-x64",
+        "node_modules/@esbuild/netbsd-arm64",
+        "node_modules/@esbuild/netbsd-x64",
+        "node_modules/@esbuild/openbsd-arm64",
+        "node_modules/@esbuild/openbsd-x64",
+        "node_modules/@esbuild/openharmony-arm64",
+        "node_modules/@esbuild/sunos-x64",
+        "node_modules/@esbuild/win32-arm64",
+        "node_modules/@esbuild/win32-ia32",
+        "node_modules/@esbuild/win32-x64"
+      ]
+    },
+    {
+      "ref": "node_modules/estree-walker",
+      "dependsOn": [
+        "node_modules/@types/estree"
+      ]
+    },
+    {
+      "ref": "node_modules/expect-type",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/fdir",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/fsevents",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/lightningcss",
+      "dependsOn": [
+        "node_modules/detect-libc",
+        "node_modules/lightningcss-android-arm64",
+        "node_modules/lightningcss-darwin-arm64",
+        "node_modules/lightningcss-darwin-x64",
+        "node_modules/lightningcss-freebsd-x64",
+        "node_modules/lightningcss-linux-arm-gnueabihf",
+        "node_modules/lightningcss-linux-arm64-gnu",
+        "node_modules/lightningcss-linux-arm64-musl",
+        "node_modules/lightningcss-linux-x64-gnu",
+        "node_modules/lightningcss-linux-x64-musl",
+        "node_modules/lightningcss-win32-arm64-msvc",
+        "node_modules/lightningcss-win32-x64-msvc"
+      ]
+    },
+    {
+      "ref": "node_modules/lightningcss-android-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/lightningcss-darwin-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/lightningcss-darwin-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/lightningcss-freebsd-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/lightningcss-linux-arm-gnueabihf",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/lightningcss-linux-arm64-gnu",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/lightningcss-linux-arm64-musl",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/lightningcss-linux-x64-gnu",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/lightningcss-linux-x64-musl",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/lightningcss-win32-arm64-msvc",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/lightningcss-win32-x64-msvc",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/magic-string",
+      "dependsOn": [
+        "node_modules/@jridgewell/sourcemap-codec"
+      ]
+    },
+    {
+      "ref": "node_modules/nanoid",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/obug",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/pathe",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/picocolors",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/picomatch",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/postcss",
+      "dependsOn": [
+        "node_modules/nanoid",
+        "node_modules/picocolors",
+        "node_modules/source-map-js"
+      ]
+    },
+    {
+      "ref": "node_modules/react",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/react-dom",
+      "dependsOn": [
+        "node_modules/scheduler"
+      ]
+    },
+    {
+      "ref": "node_modules/rolldown",
+      "dependsOn": [
+        "node_modules/@oxc-project/types",
+        "node_modules/@rolldown/binding-android-arm-eabi",
+        "node_modules/@rolldown/binding-android-arm64",
+        "node_modules/@rolldown/binding-darwin-arm64",
+        "node_modules/@rolldown/binding-darwin-x64",
+        "node_modules/@rolldown/binding-freebsd-x64",
+        "node_modules/@rolldown/binding-linux-arm-gnueabihf",
+        "node_modules/@rolldown/binding-linux-arm64-gnu",
+        "node_modules/@rolldown/binding-linux-arm64-musl",
+        "node_modules/@rolldown/binding-linux-ppc64-gnu",
+        "node_modules/@rolldown/binding-linux-s390x-gnu",
+        "node_modules/@rolldown/binding-linux-x64-gnu",
+        "node_modules/@rolldown/binding-linux-x64-musl",
+        "node_modules/@rolldown/binding-openharmony-arm64",
+        "node_modules/@rolldown/binding-wasm32-wasi",
+        "node_modules/@rolldown/binding-win32-arm64-msvc",
+        "node_modules/@rolldown/binding-win32-x64-msvc",
+        "node_modules/@rolldown/pluginutils"
+      ]
+    },
+    {
+      "ref": "node_modules/scheduler",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/siginfo",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/source-map-js",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/stackback",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/std-env",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/tinybench",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/tinyexec",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/tinyglobby",
+      "dependsOn": [
+        "node_modules/fdir",
+        "node_modules/picomatch"
+      ]
+    },
+    {
+      "ref": "node_modules/tinyrainbow",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/tslib",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/typescript",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/undici-types",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/vitest",
+      "dependsOn": [
+        "node_modules/@vitest/expect",
+        "node_modules/vitest/node_modules/@vitest/mocker",
+        "node_modules/@vitest/pretty-format",
+        "node_modules/@vitest/runner",
+        "node_modules/@vitest/snapshot",
+        "node_modules/@vitest/spy",
+        "node_modules/@vitest/utils",
+        "node_modules/es-module-lexer",
+        "node_modules/expect-type",
+        "node_modules/magic-string",
+        "node_modules/obug",
+        "node_modules/pathe",
+        "node_modules/picomatch",
+        "node_modules/std-env",
+        "node_modules/tinybench",
+        "node_modules/tinyexec",
+        "node_modules/tinyglobby",
+        "node_modules/tinyrainbow",
+        "node_modules/vitest/node_modules/vite",
+        "node_modules/why-is-node-running"
+      ]
+    },
+    {
+      "ref": "node_modules/vitest/node_modules/@vitest/mocker",
+      "dependsOn": [
+        "node_modules/@vitest/spy",
+        "node_modules/estree-walker",
+        "node_modules/magic-string"
+      ]
+    },
+    {
+      "ref": "node_modules/vitest/node_modules/vite",
+      "dependsOn": [
+        "node_modules/fsevents",
+        "node_modules/lightningcss",
+        "node_modules/picomatch",
+        "node_modules/postcss",
+        "node_modules/rolldown",
+        "node_modules/tinyglobby"
+      ]
+    },
+    {
+      "ref": "node_modules/why-is-node-running",
+      "dependsOn": [
+        "node_modules/siginfo",
+        "node_modules/stackback"
+      ]
+    },
+    {
+      "ref": "node_modules/zod",
+      "dependsOn": []
+    }
+  ]
+}

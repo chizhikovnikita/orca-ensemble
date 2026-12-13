@@ -12,7 +12,7 @@ import type { AppState, LeadView, PendingBriefView, ProjectView, RunDetail, RunV
 import type { OrcaAdapter } from "./adapter";
 import { surfaceOf, type Surface } from "../shared/agents";
 import { LaunchRefused, type LaunchNote } from "./adapter";
-import { advance, resolveModel } from "./collab";
+import { advance, launchNoteText, resolveModel } from "./collab";
 import { newLaunchId, type LeadSession, type Store, type TeamSource } from "./store";
 import { readPresets, saveTeamFile, teamFiles, teamOfLead, writePresets } from "./teams";
 import { modelChoices } from "./model-choices";
@@ -232,8 +232,7 @@ export function createApi(deps: ApiDeps) {
   }
 
   /**
-   * Starts the lead in a terminal or a chat, as its team says; a chat Orca refuses here falls back to a terminal. Orca's
-   * launch takes the model; where it refuses one for an agent, the terminal launch's hook adds the CLI's own flags.
+   * Starts the lead with its selected model. If Orca cannot open a chat for the agent, try a terminal.
    */
   async function startLead(input: { path: string; team: Team; prompt: string; chatPrompt?: string }): Promise<{ terminalId: string; surface: Surface; note: LaunchNote }> {
     const lead = input.team.lead;
@@ -244,25 +243,17 @@ export function createApi(deps: ApiDeps) {
     try {
       started = await adapter.launch({ path: input.path, agent: lead.agent, model, effort: lead.effort, prompt, chatPrompt: input.chatPrompt, focus: true, surface: wanted });
     } catch (error) {
-      if (!(error instanceof LaunchRefused) || wanted !== "chat") throw error;
+      if (!(error instanceof LaunchRefused) || error.reason !== "chat" || wanted !== "chat") throw error;
       started = await adapter.launch({ path: input.path, agent: lead.agent, model, effort: lead.effort, prompt, focus: true, surface: "terminal" });
     }
     await noteLaunchAdjustment(lead.agent, started.note);
     return started;
   }
 
-  /** Tells the user when a launch had to give up its model (or its terminal) so the lead's model was not ignored silently. */
   async function noteLaunchAdjustment(agent: string, note: LaunchNote): Promise<void> {
     if (!note) return;
-    const zh = deps.locale().toLowerCase().startsWith("zh");
-    const text = note === "chat"
-      ? zh ? `${agent} 只有以聊天方式运行才接收模型，已按聊天启动。` : `${agent} takes a model only as a chat; it was started as one.`
-      : note === "effort"
-      ? zh ? `${agent} 不接受所指定的推理强度，改用它自己的默认强度。` : `${agent} doesn't take that effort at launch; it runs its own default effort.`
-      : agent === "opencode2"
-      ? zh ? `${agent} 启动时没能设置模型，它可能在用 OpenCode 内置的默认模型。` : `${agent}'s model could not be set at launch; it may run OpenCode's built-in default model.`
-      : zh ? `${agent} 不在启动时接收模型，改用它自己配置的模型。` : `${agent} doesn't take a model at launch; it runs its configured model.`;
-    await adapter.notify("Ensemble", text).catch(() => undefined);
+    const lang = languageFromLocale(deps.locale());
+    await adapter.notify("Ensemble", launchNoteText(agent, note, lang)).catch(() => undefined);
   }
 
   /** Refuses a workspace in WSL: the plugin leaves its agents' launches alone, so they have no `agent-team`. */
@@ -294,7 +285,7 @@ export function createApi(deps: ApiDeps) {
     if (input.newWorkspace && input.projectPath) {
       await store.addLaunch({ id: launchId, kind: "lead", prompt, systemPrompt, lead: { ...base, workspaceId: null, path: "" }, createdAt: new Date().toISOString() });
       const made = await adapter.createWorkspace({ projectPath: input.projectPath, name: input.newWorkspace.name, baseBranch: input.newWorkspace.baseBranch, agent: team.lead.agent, model, effort: team.lead.effort, prompt: marked, chatPrompt: chatMarked, surface: wanted }).catch(async (error: unknown) => {
-        if (!(error instanceof LaunchRefused) || wanted !== "chat") throw error;
+        if (!(error instanceof LaunchRefused) || error.reason !== "chat" || wanted !== "chat") throw error;
         return adapter.createWorkspace({ projectPath: input.projectPath!, name: input.newWorkspace!.name, baseBranch: input.newWorkspace!.baseBranch, agent: team.lead.agent, model, effort: team.lead.effort, prompt: `[ensemble:${launchId}]\n${prompt}`, chatPrompt: chatMarked, surface: "terminal" });
       });
       await noteLaunchAdjustment(team.lead.agent, made.note);
@@ -406,6 +397,9 @@ export function createApi(deps: ApiDeps) {
     /** Starts a planner agent that reads the project and writes a team file, opened in the team editor when done. */
     planTeam: async ({ root, goal, name, language, agent, model }: { root: string; goal: string; name: string; language?: PromptLanguage; agent?: string; model?: string }) => {
       notInWsl(root);
+      // Не запускаем платный по умолчанию профиль без выбора пользователя.
+      if (!agent || !KNOWN_AGENTS.some((id) => agent === id)) throw new Error("Choose a planner agent first.");
+      const plannerModel = agent === "pi" && model !== undefined ? await resolveModel(model) : model;
       const settings = await deps.settings();
       const lang = toLanguage(language, settings.language === "auto" ? languageFromLocale(deps.locale()) : settings.language);
       let file = `${TEAMS_DIR}/${teamFileName(name || "team")}`;
@@ -413,7 +407,7 @@ export function createApi(deps: ApiDeps) {
       const launchId = newLaunchId();
       const prompt = plannerPrompt(goal, file, lang, (await adapter.installedAgents()) ?? KNOWN_AGENTS);
       await store.addLaunch({ id: launchId, kind: "planner", prompt, systemPrompt: "", planner: { root, file, goal }, createdAt: new Date().toISOString() });
-      const { terminalId } = await adapter.launch({ path: root, agent: agent || "claude", model, prompt: `[ensemble:${launchId}]\n${prompt}`, focus: false });
+      const { terminalId } = await adapter.launch({ path: root, agent, model: plannerModel, prompt: `[ensemble:${launchId}]\n${prompt}`, focus: false });
       if (!store.planner(terminalId)) await store.setPlanner({ terminalId, root, file, goal, status: "planning", errors: [], startedAt: new Date().toISOString(), endedAt: null });
       return { terminalId, file };
     },

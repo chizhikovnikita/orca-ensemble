@@ -102,87 +102,6 @@ export function sharedCallerProblem(provider: string | null, detail?: string | n
 
 // ----- Models an agent's own command line takes, for an Orca that won't pass one
 
-/**
- * The flags an agent's CLI takes for its model and reasoning effort. Orca 1.4.259 refuses any model for pi ("does not
- * support launch-time model selection"); the plugin then starts pi in a terminal and adds these to its command line.
- */
-export const CLI_MODEL_FLAGS: Readonly<Record<string, { model: string; effort?: string }>> = {
-  pi: { model: "--model", effort: "--thinking" },
-};
-
-/** The words to add to an agent's command line for its model and effort, or null when its CLI flags are unknown. */
-export function cliModelArgs(agent: string, model: string | undefined, effort: string | undefined): string[] | null {
-  const flags = CLI_MODEL_FLAGS[agent.trim()];
-  if (!flags || !model) return null;
-  return [flags.model, model, ...(effort && flags.effort ? [flags.effort, effort] : [])];
-}
-
-// ----- Members run with full access
-
-/**
- * The arguments that run an agent's CLI with full access, as Orca's own Agent Permissions use them ("Full access").
- * A member the plugin starts in a terminal gets them, so delegated work never stops on a permission prompt. A chat's
- * permission is Orca's per-agent setting (Settings → Agents), which a launch can't change.
- */
-export const FULL_ACCESS_ARGS: Readonly<Record<string, string>> = {
-  claude: "--dangerously-skip-permissions",
-  codebuddy: "--dangerously-skip-permissions",
-  codex: "--dangerously-bypass-approvals-and-sandbox",
-  gemini: "--yolo",
-  cursor: "--yolo",
-  kimi: "--auto",
-  opencode: "--auto",
-  opencode2: "--auto",
-  antigravity: "--dangerously-skip-permissions",
-  zcode: "--mode yolo",
-  "qwen-code": "--approval-mode yolo",
-  droid: "--auto high",
-  grok: "--permission-mode bypassPermissions",
-  kiro: "--trust-all-tools",
-  hermes: "--yolo",
-  copilot: "--yolo",
-};
-
-/** Orca's "Auto" arguments, which full access replaces. */
-const AUTO_ARGS: Readonly<Record<string, string>> = {
-  claude: "--permission-mode auto",
-  codex: "--approve-for-me",
-};
-
-const wordsOf = (args: string) => args.split(/\s+/).filter(Boolean);
-const indexOfRun = <T>(words: readonly T[], run: readonly string[], text: (word: T) => string) => words.findIndex((_, at) => run.every((word, k) => at + k < words.length && text(words[at + k]!) === word));
-
-/** How full access reads and makes a command's words: plain strings, or words that carry more (the launch hook's). */
-export interface WordKind<T> {
-  text(word: T): string;
-  make(text: string): T;
-}
-
-const PLAIN: WordKind<string> = { text: (word) => word, make: (text) => text };
-
-/**
- * A command's words with the agent's full-access arguments, put before `before` (the prompt): unchanged when they are
- * there already or the agent has none; Orca's Auto arguments for it are taken out.
- */
-export function withFullAccess(agent: string, words: readonly string[], before: number): { words: string[]; added: number };
-export function withFullAccess<T>(agent: string, words: readonly T[], before: number, kind: WordKind<T>): { words: T[]; added: number };
-export function withFullAccess<T>(agent: string, words: readonly T[], before: number, kind: WordKind<T> = PLAIN as unknown as WordKind<T>): { words: T[]; added: number } {
-  const full = FULL_ACCESS_ARGS[agent.trim()];
-  if (!full) return { words: [...words], added: 0 };
-  const yolo = wordsOf(full);
-  if (indexOfRun(words, yolo, kind.text) >= 0) return { words: [...words], added: 0 };
-  let next = [...words];
-  let at = before;
-  const auto = AUTO_ARGS[agent.trim()] ? wordsOf(AUTO_ARGS[agent.trim()]!) : [];
-  const autoAt = auto.length ? indexOfRun(next, auto, kind.text) : -1;
-  if (autoAt > 0) {
-    next.splice(autoAt, auto.length);
-    if (autoAt < at) at -= auto.length;
-  }
-  next = [...next.slice(0, at), ...yolo.map(kind.make), ...next.slice(at)];
-  return { words: next, added: next.length - words.length };
-}
-
 // ----- pi's models
 
 /** pi's models as `provider/id`, from the table `pi --list-models` prints. */
@@ -224,20 +143,21 @@ export type PiModelChoice = { ok: true; model: string } | { ok: false; error: st
 
 /**
  * The `provider/id` model pi should run for what a team says. Orca (1.4.261) passes pi only a `provider/id` model, while
- * a team may name just the model (`deepseek-v4.1-flash`): a model id that one provider has is completed to that provider.
- * `known` empty (pi's list unreadable) leaves the model as it is.
+ * the team must select the provider explicitly, even when only one is installed.
+ * A qualified selector can be passed through even if the local catalog is unavailable.
  */
 export function resolvePiModel(model: string, known: readonly string[]): PiModelChoice {
   const wanted = model.trim();
-  if (!known.length) return { ok: true, model: wanted };
   const lower = wanted.toLowerCase();
   const exact = known.find((entry) => entry.toLowerCase() === lower);
-  if (exact) return { ok: true, model: exact };
+  const qualified = /^[^/\s]+\/[^/\s]+(?:\/[^/\s]+)*$/.test(wanted);
+  if (exact && qualified) return { ok: true, model: exact };
+  // Явно указанный провайдер не подменяем даже при совпадении с именем модели из другого каталога.
+  if (qualified) return { ok: true, model: wanted };
   const byId = known.filter((entry) => entry.slice(entry.indexOf("/") + 1).toLowerCase() === lower);
-  if (byId.length === 1) return { ok: true, model: byId[0]! };
+  // Единственное совпадение в каталоге не означает согласия использовать этот платный аккаунт.
+  if (byId.length === 1) return { ok: false, error: "unknown", matches: byId };
   if (byId.length > 1) return { ok: false, error: "ambiguous", matches: byId };
-  // A provider/id pi doesn't list may still be one it reaches (a provider added since): let pi decide.
-  if (wanted.includes("/")) return { ok: true, model: wanted };
   const near = known.filter((entry) => entry.toLowerCase().includes(lower)).slice(0, 8);
   return { ok: false, error: "unknown", matches: near };
 }

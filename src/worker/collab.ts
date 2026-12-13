@@ -241,8 +241,7 @@ async function reusableMember(leadId: string, spec: MemberSpec): Promise<string 
 
 /**
  * Continues the role's idle member with the prompt, or starts one in the lead's workspace, as a chat or in a terminal.
- * Orca's own launch takes the model; where it refuses one for an agent (pi before 1.4.261), the agent is started in a
- * terminal and the launch hook adds the CLI's own model flags, after resolving the model against the agent's list.
+ * Orca applies its launch settings, including the model and permissions.
  */
 async function dispatch(ctx: LeadContext, leadId: string, spec: MemberSpec, prompt: string, lang: PromptLanguage): Promise<{ agentId: string; title: string; continued: boolean; surface: Surface; note: string | null }> {
   const existing = await reusableMember(leadId, spec);
@@ -268,7 +267,7 @@ async function dispatch(ctx: LeadContext, leadId: string, spec: MemberSpec, prom
   const wanted = surfaceOf(spec);
   const model = spec.model && spec.agent === "pi" ? await resolveModel(spec.model) : spec.model;
   const member = { leadTerminalId: leadId, role: spec.name, agent: spec.agent, model: spec.model, effort: spec.effort, surface: wanted, title };
-  await store.addLaunch({ id: launchId, kind: "member", prompt, systemPrompt, member, model, effort: spec.effort, createdAt: now() });
+  await store.addLaunch({ id: launchId, kind: "member", prompt, systemPrompt, member, createdAt: now() });
   // The marker lets the launch hook tie this launch to its terminal; agents without a system prompt get the
   // standing instructions in their first message. A chat has no launch hook: it gets the instructions and the command's
   // full path in its first message, and no marker.
@@ -280,7 +279,7 @@ async function dispatch(ctx: LeadContext, leadId: string, spec: MemberSpec, prom
     // As the lead when it is the one calling: the launch then shows in its chat as a handoff to this member.
     started = await orca().launch({ path: ctx.lead.path, agent: spec.agent, model, effort: spec.effort, prompt: wanted === "chat" ? forChat : forTerminal, chatPrompt: forChat, surface: wanted, as: leadId });
   } catch (error) {
-    if (!(error instanceof LaunchRefused) || wanted !== "chat") throw error;
+    if (!(error instanceof LaunchRefused) || error.reason !== "chat" || wanted !== "chat") throw error;
     notes = [lang === "zh" ? `${spec.name}：Orca 这个版本不能以图形界面打开 ${spec.agent}，改用命令行（终端）。` : `${spec.name}: this Orca cannot open ${spec.agent} as a chat here; started it in a terminal instead.`];
     started = await orca().launch({ path: ctx.lead.path, agent: spec.agent, model, effort: spec.effort, prompt: forTerminal, surface: "terminal", as: leadId });
   }
@@ -293,14 +292,10 @@ async function dispatch(ctx: LeadContext, leadId: string, spec: MemberSpec, prom
   return { agentId: terminalId, title, continued: false, surface: ran, note: notes.join(" ") || null };
 }
 
-/** What a retried launch gave up (the model, or the terminal), for the lead and the run's report. */
+/** What changed on a retried launch, for the lead and the run's report. */
 export function launchNoteText(agent: string, note: Exclude<LaunchNote, null>, lang: PromptLanguage): string {
   if (note === "chat") return lang === "zh" ? `${agent}：这个智能体只有以聊天方式运行才接收模型，已按聊天启动。` : `${agent}: this agent takes a model only as a chat; it was started as one.`;
-  if (note === "effort") return lang === "zh" ? `${agent}：这个智能体不接受所指定的推理强度，改用它自己的默认强度。` : `${agent}: this agent doesn't take that effort at launch; it runs its own default effort.`;
-  // OpenCode 2 gets its model on the session the launch hook prepares; when that fails, OpenCode can fall back to its
-  // built-in default rather than the configured model (#29).
-  if (agent === "opencode2") return lang === "zh" ? `${agent}：启动时没能给它设置模型，它可能在用 OpenCode 内置的默认模型。如果它的回合以「Model unavailable」失败，请关掉它的终端，再重新派发这项工作。` : `${agent}: its model could not be set at launch, so it may run OpenCode's built-in default model. If its turn fails with "Model unavailable", close its terminal and hand the work out again.`;
-  return lang === "zh" ? `${agent}：这个智能体不在启动时接收模型，改用它自己配置的模型。` : `${agent}: this agent doesn't take a model at launch; it runs its configured model.`;
+  return lang === "zh" ? `${agent}：这个智能体不接受所指定的推理强度，改用它自己的默认强度。` : `${agent}: this agent doesn't take that effort at launch; it runs its own default effort.`;
 }
 
 /**
@@ -337,7 +332,7 @@ async function attachWorker(ctx: LeadContext, leadId: string, member: { agentId:
   return null;
 }
 
-/** A pi model as Orca passes it: a bare id one provider lists is completed to that provider; near matches name the choices. */
+/** A pi model as Orca passes it: a bare id only suggests matching providers; near matches name the choices. */
 export async function resolveModel(model: string): Promise<string> {
   const choice = resolvePiModel(model, await orca().piModels());
   if (choice.ok) return choice.model;

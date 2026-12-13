@@ -1,14 +1,7 @@
-// Launches Orca refuses: a model it can't pass at launch is retried where it works (a chat, for dsh) or without it, so a
-// member or lead still starts and the lead learns why its model was ignored; and the agents a host has, for suggestions.
+// Launches Orca refuses and the agents a host has, for suggestions.
 import { describe, expect, it, vi } from "vitest";
 import { plannerPrompt } from "../src/shared/planner";
 import { OrcaAdapter, launchRefusal, type OrcaWorker } from "../src/worker/adapter";
-import { onAgentLaunch, OPENCODE_HOOK_BUDGET_MS, OPENCODE_WARM_CATALOG_MS, OPENCODE_WARM_START_MS, warmOpenCode, type HookDeps } from "../src/worker/hooks";
-import { launchNoteText } from "../src/worker/collab";
-import { Store } from "../src/worker/store";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 
 const worker: OrcaWorker = {
   api: { major: 1, minor: 9 },
@@ -61,36 +54,25 @@ describe("launch refusals", () => {
     expect(started.note).toBe("chat");
   });
 
-  it("keeps the model out of a terminal when no chat prompt is at hand", async () => {
-    const { adapter, calls } = launchOrca(() => null);
-    await adapter.launch({ path: "/repo", agent: "dsh", model: "deepseek-v4-flash", prompt: "the task" });
+  it("reports dsh's refusal when no chat prompt is available", async () => {
+    const { adapter, calls } = launchOrca(() => dshRefusal);
+    await expect(adapter.launch({ path: "/repo", agent: "dsh", model: "deepseek-v4-flash", prompt: "the task" })).rejects.toMatchObject({ reason: "model-chat" });
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toContain("terminal");
+    expect(calls[0]).toContain("deepseek-v4-flash");
   });
 
-  it("starts zcode without its model and says so", async () => {
+  it("reports zcode's refusal without trying its default", async () => {
     const { adapter, calls } = launchOrca((args) => (args.includes("--model") ? zcodeRefusal : null));
-    const started = await adapter.launch({ path: "/repo", agent: "zcode", model: "glm-5.4", effort: "high", prompt: "the task" });
-    expect(calls).toHaveLength(2);
-    expect(calls[1]).not.toContain("--model");
-    expect(calls[1]).not.toContain("--effort");
-    expect(calls[1]).toContain("terminal");
-    expect(started.surface).toBe("terminal");
-    expect(started.note).toBe("model");
+    await expect(adapter.launch({ path: "/repo", agent: "zcode", model: "glm-5.4", effort: "high", prompt: "the task" })).rejects.toMatchObject({ reason: "model" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain("glm-5.4");
   });
 
-  it("falls back to a terminal without the model when dsh can't be a chat there", async () => {
-    const { adapter, calls } = launchOrca((args) => {
-      if (args.includes("--model") && args.includes("terminal")) return dshRefusal;
-      if (args.includes("--model") && args.includes("chat")) return chatRefusal;
-      return null;
-    });
-    const started = await adapter.launch({ path: "/repo", agent: "dsh", model: "deepseek-v4-flash", prompt: "the task", chatPrompt: "the chat task" });
-    expect(calls).toHaveLength(3);
-    expect(calls[2]).toContain("terminal");
-    expect(calls[2]).not.toContain("--model");
-    expect(started.surface).toBe("terminal");
-    expect(started.note).toBe("model");
+  it("reports the chat refusal for dsh instead of trying an unselected model", async () => {
+    const { adapter, calls } = launchOrca((args) => args.includes("terminal") ? dshRefusal : chatRefusal);
+    await expect(adapter.launch({ path: "/repo", agent: "dsh", model: "deepseek-v4-flash", prompt: "the task", chatPrompt: "chat task" })).rejects.toMatchObject({ reason: "chat" });
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toContain("deepseek-v4-flash");
   });
 
   it("keeps a chat refusal for the caller, which retries in a terminal", async () => {
@@ -114,129 +96,33 @@ describe("launch refusals", () => {
     expect(started.note).toBe("effort");
   });
 
-  it("launches opencode with its default model when Orca refuses the model or catalog is empty", async () => {
+  it("reports an unavailable model without switching providers", async () => {
     const { adapter, calls } = launchOrca((args) => (args.includes("--model") ? "Model protei/qwen is not available: model catalog is empty." : null));
-    const started = await adapter.launch({ path: "/repo", agent: "opencode", model: "protei/qwen", effort: "high", prompt: "the task" });
-    expect(calls).toHaveLength(2);
-    expect(calls[1]).not.toContain("--model");
-    expect(calls[1]).not.toContain("--effort");
-    expect(started.note).toBe("model");
+    await expect(adapter.launch({ path: "/repo", agent: "opencode", model: "protei/qwen", effort: "high", prompt: "the task" })).rejects.toMatchObject({ reason: "model" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain("protei/qwen");
   });
 
-  it("omits --model for opencode2 terminal launches and reports unapplied settings when session seeding fails", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "oat-launch-"));
-    try {
-      const store = new Store(dir);
-      await store.load();
-      await store.addLaunch({ id: "L0000ABCD", kind: "member", prompt: "the task", systemPrompt: "", member: { leadTerminalId: "lead1", role: "writer", agent: "opencode2", title: "writer#1" }, model: "protei/qwen", effort: "high", createdAt: new Date().toISOString() });
-      const logs: string[] = [];
-      const hookDeps: HookDeps = {
-        orca: { ...worker, log: (m) => logs.push(m) },
-        store,
-        pluginRoot: "/plugins/ensemble",
-        socket: "/tmp/s.sock",
-        nodeBin: "/bin/node",
-        settings: async () => ({ directive: true, defaultTeam: "", language: "auto" }),
-        locale: () => "en",
-        platform: "darwin",
-        seedOpenCodeSession: async () => null,
-      };
-      const adapter = new OrcaAdapter(worker);
-      const calls: string[][] = [];
-      adapter.prepareLaunch = async () => undefined;
-      vi.spyOn(adapter, "runCli").mockImplementation((async (args: string[]) => {
-        calls.push(args);
-        await onAgentLaunch(hookDeps, { agent: "opencode2", workspaceId: "p::/repo", terminalId: "term_oc2", command: "opencode2 --prompt '[ensemble:L0000ABCD]\nthe task'", env: {} });
-        return { outcome: { kind: "terminal", handle: "term_oc2" } };
-      }) as never);
-      const started = await adapter.launch({ path: "/repo", agent: "opencode2", model: "protei/qwen", effort: "high", prompt: "[ensemble:L0000ABCD]\nthe task", surface: "terminal" });
-      expect(calls).toHaveLength(1);
-      expect(calls[0]).not.toContain("--model");
-      expect(calls[0]).not.toContain("--effort");
-      expect(started.note).toBe("model");
-      expect(logs.some((line) => line.includes("protei/qwen") && line.includes("high"))).toBe(true);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-});
-
-// #29: the launch hook prepares an OpenCode 2 session within Orca's two seconds, and a cold OpenCode service takes
-// several to start, then lists no models for a moment. The service is started, and its models waited for, before the
-// launch, where Orca sets no deadline.
-describe("OpenCode's background service before an OpenCode 2 launch", () => {
-  const answer = (rows: unknown[]) => ({ stdout: JSON.stringify({ data: rows }) });
-  const model = { providerID: "opencode-go", id: "deepseek-v4.1-flash" };
-
-  it("waits for a cold service to start, then for it to list models", async () => {
-    const calls: { file: string; args: string[]; timeout: number; cwd?: string }[] = [];
-    const replies = [answer([]), answer([]), answer([model])];
-    const warmed = await warmOpenCode({ executable: "opencode2", cwd: "/repo", os: "darwin", pollMs: 1 }, async (file, args, options) => {
-      calls.push({ file, args, timeout: options.timeout, cwd: options.cwd });
-      return replies.shift()!;
-    });
-    expect(warmed).toEqual({ ready: true });
-    expect(calls).toHaveLength(3);
-    expect(calls[0]).toEqual({ file: "opencode2", args: ["api", "GET", "/api/model?location%5Bdirectory%5D=%2Frepo"], timeout: OPENCODE_WARM_START_MS, cwd: "/repo" });
-    // The first call, which starts the service, gets far more than the hook's whole budget.
-    expect(OPENCODE_WARM_START_MS).toBeGreaterThan(5 * OPENCODE_HOOK_BUDGET_MS);
-    expect(calls[2]!.timeout).toBeLessThanOrEqual(OPENCODE_WARM_CATALOG_MS);
+  it("passes the explicitly selected OpenCode 2 model to Orca", async () => {
+    const refusal = "Agent opencode2 does not support --model at launch.";
+    const { adapter, calls } = launchOrca((args) => (args.includes("--model") ? refusal : null));
+    await expect(adapter.launch({ path: "/repo", agent: "opencode2", model: "protei/qwen", effort: "high", prompt: "[ensemble:L0000ABCD]\nthe task", surface: "terminal" })).rejects.toMatchObject({ reason: "model" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain("protei/qwen");
   });
 
-  it("stops waiting for models after a few seconds, and says so", async () => {
-    let count = 0;
-    const warmed = await warmOpenCode({ executable: "opencode2", cwd: null, os: "linux", catalogMs: 30, pollMs: 5 }, async () => (count++, answer([])));
-    expect(warmed).toEqual({ ready: false, error: "OpenCode lists no models" });
-    expect(count).toBeGreaterThan(1);
+  it("preserves the explicit model when creating a worktree", async () => {
+    const { adapter, calls } = launchOrca((args) => (args.includes("--model") ? zcodeRefusal : null));
+    await expect(adapter.createWorkspace({ projectPath: "/repo", name: "work", agent: "zcode", model: "glm-5.4", prompt: "the task" })).rejects.toMatchObject({ reason: "model" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain("glm-5.4");
   });
 
-  it("gives up at once when OpenCode can't run, and never throws", async () => {
-    let count = 0;
-    const warmed = await warmOpenCode({ executable: "opencode2", cwd: "/repo", os: "darwin" }, async () => {
-      count += 1;
-      throw Object.assign(new Error("spawn opencode2 ENOENT"), { code: "ENOENT" });
-    });
-    expect(warmed).toEqual({ ready: false, error: "spawn opencode2 ENOENT" });
-    expect(count).toBe(1);
-    // Windows: only an .exe can be started directly, as for the hook.
-    expect(await warmOpenCode({ executable: "opencode2", cwd: "C:\\repo", os: "win32", env: { PATH: "C:\\nowhere" } }, async () => answer([model]))).toEqual({ ready: false, error: "no opencode2.exe to run on PATH" });
-  });
-
-  it("is done before Orca launches an OpenCode 2 terminal whose hook sets the model, and for no other launch", async () => {
-    const order: string[] = [];
-    const adapter = new OrcaAdapter(worker);
-    adapter.prepareLaunch = async (agent, path) => {
-      order.push(`prepare ${agent} ${path}`);
-    };
-    vi.spyOn(adapter, "runCli").mockImplementation((async (args: string[]) => {
-      order.push(args.slice(0, 2).join(" "));
-      const chat = args.includes("chat");
-      return { outcome: { kind: chat ? "structured" : "terminal", handle: chat ? "structured-agent-session-1" : "term_1" } };
-    }) as never);
-    await adapter.launch({ path: "/repo", agent: "opencode2", model: "opencode-go/deepseek-v4.1-flash", prompt: "[ensemble:L0000AB29]\nthe task", surface: "terminal" });
-    expect(order).toEqual(["prepare opencode2 /repo", "agent launch"]);
-    order.length = 0;
-    await adapter.launch({ path: "/repo", agent: "opencode2", model: "m", prompt: "the chat task", surface: "chat" });
-    await adapter.launch({ path: "/repo", agent: "claude", model: "haiku", prompt: "[ensemble:L0000AB30]\nthe task", surface: "terminal" });
-    expect(order).toEqual(["agent launch", "agent launch"]);
-  });
-
-  it("is done before a new workspace's OpenCode 2 lead starts, in the project", async () => {
-    const adapter = new OrcaAdapter(worker);
-    const prepared: string[] = [];
-    adapter.prepareLaunch = async (agent, path) => {
-      prepared.push(`${agent} ${path}`);
-    };
-    vi.spyOn(adapter, "runCli").mockResolvedValue({ worktree: { id: "w1", path: "/repo/.worktrees/x" }, launch: { outcome: { kind: "terminal", handle: "term_lead" } } } as never);
-    await adapter.createWorkspace({ projectPath: "/repo", name: "x", agent: "opencode2", model: "m", prompt: "[ensemble:L0000AB31]\nlead", surface: "terminal" });
-    expect(prepared).toEqual(["opencode2 /repo"]);
-  });
-
-  it("tells the lead an OpenCode 2 member may be on OpenCode's own default model, not its configured one", () => {
-    expect(launchNoteText("opencode2", "model", "en")).toContain("may run OpenCode's built-in default model");
-    expect(launchNoteText("opencode2", "model", "en")).toContain('"Model unavailable"');
-    expect(launchNoteText("opencode2", "model", "zh")).toContain("OpenCode 内置的默认模型");
-    expect(launchNoteText("zcode", "model", "en")).toBe("zcode: this agent doesn't take a model at launch; it runs its configured model.");
+  it("uses the host default when the model is omitted", async () => {
+    const { adapter, calls } = launchOrca(() => null);
+    await expect(adapter.launch({ path: "/repo", agent: "zcode", prompt: "the task" })).resolves.toMatchObject({ note: null });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).not.toContain("--model");
   });
 });
 
