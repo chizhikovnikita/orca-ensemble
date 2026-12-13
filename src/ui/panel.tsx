@@ -3,7 +3,9 @@
 import { createRoot } from "react-dom/client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AppState } from "../shared/views";
-import { t } from "./i18n";
+import { INTERFACE_LANGUAGES, LANGUAGE_LABELS, interfaceLanguageSetting } from "../shared/locale";
+import { saveInterfaceLanguage, t, uiLanguage, useInterfaceLanguage } from "./i18n";
+import { presentError } from "../shared/presentation";
 import { Button, Icon, Segmented, Spinner } from "./kit";
 import { call, onChanged, orca } from "./orca";
 import { SessionTab } from "./panel/session";
@@ -62,6 +64,9 @@ function useAppState(): { state: AppState | null; error: string | null; refresh(
 }
 
 function App() {
+  const language = useInterfaceLanguage("app.title");
+  const [savingLanguage, setSavingLanguage] = useState(false);
+  const [languageError, setLanguageError] = useState<string | null>(null);
   const { state, error, refresh } = useAppState();
   const [tab, setTab] = useState<Tab>("session");
   const [selected, setSelected] = useState<string | null>(null);
@@ -112,6 +117,20 @@ function App() {
           </div>
           <Button icon="refresh" variant="ghost" size="sm" title={t("app.retry")} onClick={() => { refresh(); reloadTeamFiles(); }} />
         </div>
+        <label className="row between small">
+          <span>{t("app.interfaceLanguage")}</span>
+          <select className="input" style={{ width: "auto" }} value={language} disabled={savingLanguage} onChange={(event) => {
+            const next = interfaceLanguageSetting(event.currentTarget.value);
+            setLanguageError(null);
+            setSavingLanguage(true);
+            void saveInterfaceLanguage(next)
+              .catch((reason: unknown) => setLanguageError(reason instanceof Error ? reason.message : String(reason)))
+              .finally(() => setSavingLanguage(false));
+          }}>
+            {INTERFACE_LANGUAGES.map((value) => <option key={value} value={value}>{value === "auto" ? t("app.interfaceLanguageAuto") : LANGUAGE_LABELS[value]}</option>)}
+          </select>
+        </label>
+        {languageError ? <span className="bad small" role="alert">{t("app.interfaceLanguageError", { error: languageError })}</span> : null}
         <Segmented<Tab>
           stretch
           value={tab}
@@ -125,7 +144,7 @@ function App() {
         {state.pluginReady.problems.length ? (
           <div className="callout small" style={{ "--tone": "var(--bad)" } as React.CSSProperties}>
             <div className="strong">{t("app.problems")}</div>
-            {state.pluginReady.problems.map((problem) => <div key={problem}>{problem}</div>)}
+            {state.pluginReady.problems.map((problem) => <div key={problem}>{presentError(problem, uiLanguage())}</div>)}
           </div>
         ) : null}
       </div>

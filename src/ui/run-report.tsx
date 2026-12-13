@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { createRoot } from "react-dom/client";
 import { componentsOf } from "../shared/flow";
 import type { RunDetail } from "../shared/views";
-import { t } from "./i18n";
+import { formatLocale, t, useInterfaceLanguage } from "./i18n";
 import { AgentAvatar, Badge, Button, Empty, Icon, Spinner, TONE, useNow } from "./kit";
 import { call, orca } from "./orca";
 import { agoText, componentColor, durationText, EventRow, leadIdOf, liveText, memberTone, overviewOf, pageIcon, pageName, PartyTag, SectionTitle, timeText, tint, useWidth, type ComponentPage } from "./run/common";
@@ -28,6 +28,7 @@ function focusAgent(terminalId: string) {
 }
 
 function App() {
+  useInterfaceLanguage("report.title");
   const [runId, setRunId] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     const doc = orca()?.document;
@@ -121,7 +122,7 @@ function Report({ runId }: { runId: string }) {
           }
         />
       </section>
-      <nav ref={tabs} className="r-tabs" role="tablist">
+      <nav ref={tabs} className="r-tabs" role="tablist" aria-label={t("flow.details")}>
         {pages.map((entry) => (
           <button key={entry} type="button" role="tab" aria-selected={entry === current} className={entry === current ? "on" : ""} style={tint(entry === "flow" ? "var(--flow)" : componentColor(entry))} onClick={() => setPage(entry)}>
             <Icon name={pageIcon(entry)} size={14} />
@@ -155,7 +156,7 @@ function Header({ run, now, leadId, refreshing, loadedAt, onRefresh }: { run: Ru
           </div>
         </div>
         <div className="r-head-actions">
-          {loadedAt ? <span className="tiny muted" title={new Date(loadedAt).toLocaleTimeString()}>{t("report.refreshed", { ago: agoText(new Date(loadedAt).toISOString(), now) })}</span> : null}
+          {loadedAt ? <span className="tiny muted" title={new Date(loadedAt).toLocaleTimeString(formatLocale())}>{t("report.refreshed", { ago: agoText(new Date(loadedAt).toISOString(), now) })}</span> : null}
           <Button icon="refresh" size="sm" onClick={onRefresh} disabled={refreshing}>{t("report.refresh")}</Button>
         </div>
       </div>
@@ -164,7 +165,7 @@ function Header({ run, now, leadId, refreshing, loadedAt, onRefresh }: { run: Ru
         <div><dt>{t("report.lead")}</dt><dd><PartyTag name={t("flow.lead")} tone="var(--lead)" onClick={leadId ? () => focusAgent(leadId) : undefined} /></dd></div>
         <div><dt>{t("report.language")}</dt><dd>{t(`report.lang.${run.language}`)}</dd></div>
         <div><dt>{t("report.created")}</dt><dd>{timeText(run.createdAt)}</dd></div>
-        <div><dt>{t("report.updated")}</dt><dd title={new Date(run.updatedAt).toLocaleString()}>{agoText(run.updatedAt, now)}</dd></div>
+        <div><dt>{t("report.updated")}</dt><dd title={new Date(run.updatedAt).toLocaleString(formatLocale())}>{agoText(run.updatedAt, now)}</dd></div>
         <div><dt>{active ? t("report.runningFor") : t("report.lasted")}</dt><dd>{durationText(end - Date.parse(run.createdAt))}</dd></div>
       </dl>
       {run.reason ? <div className="r-reason"><span className="r-field-label">{t("report.reason")}</span> <span>{run.reason}</span></div> : null}

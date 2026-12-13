@@ -1,6 +1,7 @@
 // The planner: an agent that reads the project and writes a team file, which the team editor then opens.
 import { MODE_SPECS, type PromptLanguage } from "./modes";
 import { KNOWN_AGENTS } from "./team";
+import { candidateNotes } from "./templates";
 
 const EXAMPLE = {
   version: 1,
@@ -23,6 +24,33 @@ const EXAMPLE_ZH = {
 export function plannerPrompt(goal: string, file: string, language: PromptLanguage, known: readonly string[] = KNOWN_AGENTS): string {
   const given = goal.trim();
   const agents = known.join(" ");
+  if (language === "ru") {
+    const example = {
+      ...EXAMPLE,
+      name: "<короткое имя команды>",
+      goal: "<цель команды>",
+      language,
+      roles: [{ name: "<роль строчными латинскими буквами>", agent: "<agent cli>", model: "<необязательный ID модели>", folders: ["<относительный/путь>"], instructions: "<обязанности роли>" }],
+      candidates: [{ name: "<короткое имя, можно оставить пустым>", agent: "<agent cli>", model: "<необязательный ID модели>", notes: candidateNotes(language) }],
+    };
+    return [
+      "[ensemble] Спроектируй команду агентов для проекта и сохрани её в файле команды. Координатор ведёт работу, исполнители работают в его рабочей области каждый со своим CLI агента и моделью.",
+      given ? `Цель: ${given}` : "Цель не указана. Изучи README, структуру и основные исходные файлы проекта, затем сформулируй её.",
+      "",
+      `1. Проверь установленные CLI агентов: \`for a in ${agents}; do command -v $a >/dev/null && echo $a; done\`. Используй только установленные.`,
+      `2. Запиши JSON в ${file} относительно текущего каталога. При необходимости создай каталог. Сохрани ключи и форму примера.`,
+      "```json",
+      JSON.stringify(example, null, 2),
+      "```",
+      `3. Запусти \`agent-team check-team ${file}\` и исправь ошибки, пока проверка не пройдёт.`,
+      "4. Кратко опиши команду и режим по-русски. Остальные файлы проекта не изменяй.",
+      "",
+      "Используй mode со значением \"delegation\" для независимых поручений, \"team\" для связанных задач с общим брифом и доской, \"none\" для работы без исполнителей или \"auto\", если режим зависит от запроса.",
+      "Фиксированные роли делят проект на области ответственности. Кандидатов подбирай по сильным сторонам. Укажи хотя бы одну роль или одного кандидата.",
+      "Поле model можно оставить пустым или указать идентификатор, который принимает CLI агента.",
+      "Пиши goal, instructions и notes по-русски. Сохраняй исходное написание команд, путей и идентификаторов.",
+    ].join("\n");
+  }
   if (language === "zh") {
     return [
       "[ensemble] 请为这个项目设计一个智能体团队，并把它写成团队文件。团队由一个协调器带领，成员在协调器的工作区里各自运行在自己的 agent CLI 和模型上。",

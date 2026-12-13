@@ -1,10 +1,10 @@
 // What every run view shares: component names and icons, how a flow event reads, times and durations, the live summary
 // of a component, and the small widgets (event rows, usage bars, history) each component page ends with.
 import { useLayoutEffect, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
-import { flowTotals, RUN_COMPONENTS, type RunComponent, type RunEvent } from "../../shared/flow";
+import { flowTotals, FLOW_ACTIONS, RUN_COMPONENTS, type RunComponent, type RunEvent } from "../../shared/flow";
 import type { CollabMode } from "../../shared/modes";
 import type { PendingBriefView, RunDetail, RunView } from "../../shared/views";
-import { t } from "../i18n";
+import { formatLocale, t, type Key } from "../i18n";
 import { Icon, stateTone, TONE } from "../kit";
 
 /** A page of a run: one component, or the whole data flow. */
@@ -55,8 +55,7 @@ export function agoText(at: string, now: number): string {
 export function timeText(at: string): string {
   const date = new Date(at);
   if (Number.isNaN(date.getTime())) return at;
-  const locale = window.orca?.locale || navigator.language;
-  return date.toLocaleString(locale, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  return date.toLocaleString(formatLocale(), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 export function partyName(party: string, members: readonly Member[]): string {
@@ -66,7 +65,7 @@ export function partyName(party: string, members: readonly Member[]): string {
   return members.find((member) => member.agentId === party)?.title ?? party;
 }
 
-function eventKey(event: RunEvent): string {
+function eventKey(event: RunEvent): Key {
   if (event.component === "brief" && event.action === "deliver") return "flow.event.briefDeliver";
   if (event.component === "plans" && event.action === "notify") return "flow.event.plansNotify";
   if (event.component === "claims" && event.action === "claim") return "flow.event.fileClaim";
@@ -74,7 +73,7 @@ function eventKey(event: RunEvent): string {
   if (event.component === "split" && event.action === "add") return "flow.event.packetAdd";
   if (event.component === "split" && event.action === "assign") return "flow.event.packetAssign";
   if (event.component === "summary" && event.action === "deliver") return "flow.event.summaryDeliver";
-  return `flow.event.${event.action}`;
+  return FLOW_ACTIONS.includes(event.action) ? `flow.event.${event.action}` : "flow.event.unknown";
 }
 
 /** Events whose sentence already quotes the note. */
@@ -164,7 +163,21 @@ export function memberTone(member: { state: RunView["members"][number]["state"];
   return { tone: TONE[member.state], pulse: member.state === "working" };
 }
 
-export const liveText = (live: string | null | undefined) => (live ? t(`app.state.${live}`) : "");
+export function liveText(live: string | null | undefined): string {
+  if (!live) return "";
+  switch (live) {
+    case "working":
+    case "blocked":
+    case "waiting":
+    case "done":
+    case "ended":
+    case "attention":
+    case "failed":
+      return t(`app.state.${live}`);
+    default:
+      return t("app.state.unknown");
+  }
+}
 
 /** The element's content width, kept current as it resizes. */
 export function useWidth(ref: RefObject<HTMLElement | null>): number {
@@ -266,7 +279,7 @@ export function EventRow({ event, members, mode, now, onOpen, showComponent = tr
             {describeEvent(event, members)}
             {event.count > 1 ? <span className="r-event-count">×{event.count}</span> : null}
           </span>
-          <span className="r-event-ago" title={new Date(event.at).toLocaleString()}>{agoText(event.at, now)}</span>
+          <span className="r-event-ago" title={new Date(event.at).toLocaleString(formatLocale())}>{agoText(event.at, now)}</span>
         </div>
         {note ? <div className={`r-event-note${open ? " open" : ""}`}>{note}</div> : null}
       </div>

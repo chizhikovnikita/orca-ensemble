@@ -1,4 +1,4 @@
-// UI strings, English and Chinese. Generated from the Paseo plugin's messages plus the Orca app's own strings.
+// Base UI catalogue and Chinese translations. Generated from the Paseo plugin's messages plus the Orca app's own strings.
 export const STRINGS = {
  "en": {
   "editor": {
@@ -332,19 +332,23 @@ export const STRINGS = {
     "summary": "Once the reports are in, the orchestrator merges them into one answer for you. Delegation (MA-04) has no check step: sub-task results are summarized as they are; use team mode when members should check each other."
    },
    "summary": {
-    "briefConfirmed": "confirmed · {{count}} acceptance criteria",
+    "briefConfirmed_one": "confirmed · {{count}} acceptance criterion",
+    "briefConfirmed_other": "confirmed · {{count}} acceptance criteria",
     "briefPending": "waiting for your confirmation",
     "briefNone": "not agreed yet",
     "tasks": "{{doing}} in progress · {{todo}} to do · {{done}} done",
     "tasksEmpty": "no tasks yet",
     "plansOff": "off",
     "plans": "{{pending}} waiting · {{approved}} approved · {{rejected}} sent back",
-    "board": "{{count}} posts",
-    "claims": "{{count}} paths held",
+    "board_one": "{{count}} post",
+    "board_other": "{{count}} posts",
+    "claims_one": "{{count}} path held",
+    "claims_other": "{{count}} paths held",
     "claimsNone": "nothing claimed",
     "reports": "{{done}} of {{total}} reported",
     "split": "{{batches}} batches · {{packets}} packets",
-    "splitWarn": "{{count}} overlaps",
+    "splitWarn_one": "{{count}} overlap",
+    "splitWarn_other": "{{count}} overlaps",
     "contexts": "{{count}} sub-agents · {{working}} working",
     "summarized": "batch {{round}} summarized",
     "summaryWaiting": "waiting for the summary",
@@ -353,6 +357,7 @@ export const STRINGS = {
    "event": {
     "confirm": "{{from}} confirmed the brief",
     "publish": "{{from}} published the brief",
+    "unknown": "{{subject}} · {{from}}",
     "briefDeliver": "brief sent to {{to}}",
     "add": "{{from}} added {{subject}}",
     "update": "{{from}} changed {{subject}}",
@@ -473,6 +478,7 @@ export const STRINGS = {
    "lead": "Lead",
    "language": "Language",
    "lang": {
+    "ru": "Russian",
     "en": "English",
     "zh": "Chinese"
    },
@@ -502,7 +508,8 @@ export const STRINGS = {
     "note": "note"
    },
    "deliveredUpTo": "delivered up to #{{seq}}",
-   "showEarlier": "Show {{count}} earlier posts",
+   "showEarlier_one": "Show {{count}} earlier post",
+   "showEarlier_other": "Show {{count}} earlier posts",
    "paths_one": "{{count}} path",
    "paths_other": "{{count}} paths",
    "refused": "Refused claims",
@@ -528,6 +535,9 @@ export const STRINGS = {
   },
   "app": {
    "title": "Ensemble",
+   "interfaceLanguage": "Interface language",
+   "interfaceLanguageAuto": "Follow Orca",
+   "interfaceLanguageError": "Could not save the interface language: {{error}}",
    "tabs": {
     "session": "Session",
     "start": "Start",
@@ -549,7 +559,9 @@ export const STRINGS = {
     "waiting": "idle",
     "done": "idle",
     "ended": "ended",
-    "unknown": "unknown"
+    "unknown": "unknown",
+    "attention": "needs attention",
+    "failed": "failed"
    },
    "confirm": "Confirm and start",
    "confirmHint": "Or reply in the lead's chat to confirm or correct it.",
@@ -604,8 +616,10 @@ export const STRINGS = {
     "renameEmpty": "Give the preset a name.",
     "saveToProject": "Copy to project",
     "invalid": "invalid",
-    "roles": "{{count}} roles",
-    "candidates": "{{count}} candidates",
+    "roles_one": "{{count}} role",
+    "roles_other": "{{count}} roles",
+    "candidates_one": "{{count}} candidate",
+    "candidates_other": "{{count}} candidates",
     "newName": "Name of the new team",
     "plan": "Plan a team with AI",
     "planHint": "An agent reads this project, checks which agent CLIs you have, and writes a team file that opens in the team editor.",
@@ -954,19 +968,23 @@ export const STRINGS = {
     "summary": "汇报收齐后，协调器把它们整合成一个结果交给你。委派模式（MA-04）没有验收环节：子任务的结果会被直接汇总；需要成员互相检查时，请用团队模式。"
    },
    "summary": {
-    "briefConfirmed": "已确认 · {{count}} 条验收标准",
+    "briefConfirmed_one": "已确认 · {{count}} 条验收标准",
+    "briefConfirmed_other": "已确认 · {{count}} 条验收标准",
     "briefPending": "等待你确认",
     "briefNone": "尚未确认",
     "tasks": "{{doing}} 进行中 · {{todo}} 待办 · {{done}} 已完成",
     "tasksEmpty": "还没有任务",
     "plansOff": "未开启",
     "plans": "{{pending}} 待审批 · {{approved}} 已批准 · {{rejected}} 已打回",
-    "board": "{{count}} 条帖子",
-    "claims": "认领了 {{count}} 个路径",
+    "board_one": "{{count}} 条帖子",
+    "board_other": "{{count}} 条帖子",
+    "claims_one": "认领了 {{count}} 个路径",
+    "claims_other": "认领了 {{count}} 个路径",
     "claimsNone": "没有认领",
     "reports": "{{done}}/{{total}} 已汇报",
     "split": "{{batches}} 批 · {{packets}} 个任务包",
-    "splitWarn": "{{count}} 处可能重叠",
+    "splitWarn_one": "{{count}} 处可能重叠",
+    "splitWarn_other": "{{count}} 处可能重叠",
     "contexts": "{{count}} 个子智能体 · {{working}} 个工作中",
     "summarized": "第 {{round}} 批已汇总",
     "summaryWaiting": "等待汇总",
@@ -975,6 +993,7 @@ export const STRINGS = {
    "event": {
     "confirm": "{{from}}确认了需求简报",
     "publish": "{{from}}发布了需求简报",
+    "unknown": "{{subject}} · {{from}}",
     "briefDeliver": "需求简报已送达 {{to}}",
     "add": "{{from}} 新增了 {{subject}}",
     "update": "{{from}} 修改了 {{subject}}",
@@ -1095,6 +1114,7 @@ export const STRINGS = {
    "lead": "负责人",
    "language": "语言",
    "lang": {
+    "ru": "俄语",
     "en": "英文",
     "zh": "中文"
    },
@@ -1124,7 +1144,8 @@ export const STRINGS = {
     "note": "备注"
    },
    "deliveredUpTo": "已送达到 #{{seq}}",
-   "showEarlier": "显示更早的 {{count}} 条帖子",
+   "showEarlier_one": "显示更早的 {{count}} 条帖子",
+   "showEarlier_other": "显示更早的 {{count}} 条帖子",
    "paths_one": "{{count}} 个路径",
    "paths_other": "{{count}} 个路径",
    "refused": "被拒绝的认领",
@@ -1150,6 +1171,9 @@ export const STRINGS = {
   },
   "app": {
    "title": "智能体团队",
+   "interfaceLanguage": "界面语言",
+   "interfaceLanguageAuto": "跟随 Orca",
+   "interfaceLanguageError": "无法保存界面语言：{{error}}",
    "tabs": {
     "session": "会话",
     "start": "开始",
@@ -1171,7 +1195,9 @@ export const STRINGS = {
     "waiting": "空闲",
     "done": "空闲",
     "ended": "已结束",
-    "unknown": "未知"
+    "unknown": "未知",
+    "attention": "需处理",
+    "failed": "失败"
    },
    "confirm": "确认并开始",
    "confirmHint": "也可以在协调器的对话里回复确认或修改。",
@@ -1226,8 +1252,10 @@ export const STRINGS = {
     "renameEmpty": "请给预设起个名字。",
     "saveToProject": "复制到项目",
     "invalid": "有错误",
-    "roles": "{{count}} 个角色",
-    "candidates": "{{count}} 个候选成员",
+    "roles_one": "{{count}} 个角色",
+    "roles_other": "{{count}} 个角色",
+    "candidates_one": "{{count}} 个候选成员",
+    "candidates_other": "{{count}} 个候选成员",
     "newName": "新团队名称",
     "plan": "用 AI 规划团队",
     "planHint": "让一个 agent 阅读这个项目、查看你装了哪些 agent CLI，然后写出团队文件，并在团队编辑器里打开。",

@@ -2,7 +2,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { KNOWN_AGENTS, runtimeLabel, teamTitle, type Preset, type Team } from "../../shared/team";
 import type { AppState } from "../../shared/views";
-import { t } from "../i18n";
+import { t, uiError } from "../i18n";
 import { Badge, Button, Empty, Icon, Spinner } from "../kit";
 import { call } from "../orca";
 import { useTeamFiles } from "./team-files";
@@ -86,7 +86,7 @@ export function TeamsTab({ state, refresh, onEditPreset }: { state: AppState; re
             <Button icon="plus" variant="primary" disabled={!name.trim() || busy} onClick={() => create()}>{t("app.teams.create")}</Button>
           </div>
         ) : null}
-        {error ? <span className="tiny bad">{error}</span> : null}
+        {error ? <span className="tiny bad">{uiError(error)}</span> : null}
       </div>
 
       {root ? (
@@ -152,7 +152,7 @@ export function TeamsTab({ state, refresh, onEditPreset }: { state: AppState; re
                   <Button size="sm" variant="primary" icon="check" disabled={!renaming.name.trim()} onClick={() => rename(preset.id, renaming.name)} />
                   <Button size="sm" variant="ghost" icon="x" onClick={() => setRenaming(null)} />
                 </div>
-                {renaming.error ? <span className="tiny bad">{renaming.error}</span> : null}
+                {renaming.error ? <span className="tiny bad">{uiError(renaming.error)}</span> : null}
               </div>
             ) : confirming === preset.id ? (
               <div className="row wrap">

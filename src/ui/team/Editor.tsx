@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { MODE_SPECS, TEAM_MODES, type TeamMode } from "../../shared/modes";
 import { blankTeam, candidateHandle, runtimeLabel } from "../../shared/team";
-import { t } from "../i18n";
+import { LANGUAGE_LABELS } from "../../shared/locale";
+import { candidateNotes } from "../../shared/templates";
+import { agentLanguage, t, uiLanguage } from "../i18n";
 import { AgentAvatar, Button, Icon, Segmented } from "../kit";
 import { call } from "../orca";
 import { BrokenView } from "./Broken";
@@ -292,7 +294,8 @@ export function Editor({ session, variant = "file", onBack }: { session: DocSess
   const [readOnly, setReadOnly] = useState(session.readOnly);
   const history = useHistory<TeamDraft>(first.kind === "team" ? first.team : blankDraft());
   const team = history.value;
-  const check = useMemo(() => checkDraft(team), [team]);
+  const locale = uiLanguage();
+  const check = useMemo(() => checkDraft(team), [team, locale]);
   const toasts = useToasts();
   const push = toasts.push;
   const [starting, setStarting] = useState(false);
@@ -456,7 +459,7 @@ export function Editor({ session, variant = "file", onBack }: { session: DocSess
     toasts.push({ text: t("editor.candidate.removed", { name }), action: { label: t("editor.undo"), run: () => history.current() === after && undo() } });
   };
   const fillTemplate = (index: number) => {
-    const template = t("editor.candidate.template");
+    const template = candidateNotes(current().language ?? agentLanguage());
     apply((draft) => ({ ...draft, candidates: draft.candidates.map((entry, at) => (at === index ? { ...entry, notes: template } : entry)) }));
     setTimeout(() => {
       const area = document.querySelector<HTMLTextAreaElement>(`[data-field="candidates.${index}.notes"] textarea`);
@@ -554,7 +557,7 @@ export function Editor({ session, variant = "file", onBack }: { session: DocSess
                   <span className="te-fact"><Icon name="crown" size={13} /><span className="mono">{runtimeLabel({ agent: team.lead.agent || "?", model: team.lead.model, effort: team.lead.effort })}</span></span>
                   <span className="te-fact"><Icon name="users" size={13} />{t("editor.roleCount", { count: team.roles.length })}</span>
                   <span className="te-fact"><Icon name="boxes" size={13} />{t("editor.candidateCount", { count: team.candidates.length })}</span>
-                  {team.language ? <span className="te-fact"><Icon name="languages" size={13} />{team.language === "zh" ? "中文" : "English"}</span> : null}
+                  {team.language ? <span className="te-fact"><Icon name="languages" size={13} />{LANGUAGE_LABELS[team.language]}</span> : null}
                   {team.preset ? <span className="te-fact"><Icon name="star" size={13} />{t("editor.fromPreset", { name: team.preset.name })}</span> : null}
                 </div>
               </section>

@@ -1,4 +1,6 @@
 // The frame's link to Orca and to the plugin's worker. Orca defines a frozen `window.orca` before any plugin code runs.
+import type { InterfaceLanguage } from "../shared/locale";
+import type { LanguageSettings } from "../worker/settings";
 import { toJson } from "../shared/json";
 import type { Api } from "../worker/api";
 
@@ -25,7 +27,10 @@ declare global {
 
 export const orca = (): OrcaFrame => window.orca;
 
-type Handlers = Api;
+type Handlers = Api & {
+  languageSettings(): Promise<LanguageSettings>;
+  setInterfaceLanguage(input: { value: InterfaceLanguage }): Promise<LanguageSettings>;
+};
 type Input<K extends keyof Handlers> = Parameters<Handlers[K]> extends [infer I, ...unknown[]] ? I : Record<string, never>;
 type Output<K extends keyof Handlers> = Awaited<ReturnType<Handlers[K]>>;
 
@@ -40,5 +45,3 @@ export function onChanged(handler: (runs: string[]) => void): () => void {
   const subscription = window.orca.plugin.on("changed", (data: { runs?: string[] }) => handler(data?.runs ?? []));
   return () => subscription.dispose();
 }
-
-export const isZh = () => (window.orca?.locale ?? navigator.language).toLowerCase().startsWith("zh");

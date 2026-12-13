@@ -109,6 +109,25 @@
     ],
     "settings": [
       {
+        "key": "interfaceLanguage",
+        "title": "Ensemble interface language",
+        "description": "Language for the Ensemble panel, editors and status bar.",
+        "type": "string",
+        "enum": [
+          "auto",
+          "en",
+          "ru",
+          "zh"
+        ],
+        "enumLabels": [
+          "Follow Orca’s language",
+          "English",
+          "Русский",
+          "中文"
+        ],
+        "default": "ru"
+      },
+      {
         "key": "language",
         "title": "Agent language",
         "description": "The language of the instructions the plugin gives agents, and of their replies, briefs and board posts. A team can set its own.",
@@ -116,12 +135,14 @@
         "enum": [
           "auto",
           "zh",
-          "en"
+          "en",
+          "ru"
         ],
         "enumLabels": [
           "Follow Orca's language",
           "中文",
-          "English"
+          "English",
+          "Русский"
         ],
         "default": "auto"
       },

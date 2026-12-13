@@ -17,6 +17,179 @@ function toJson(value) {
   return value === void 0 ? value : JSON.parse(JSON.stringify(value));
 }
 
+// src/shared/locale.ts
+function localeLanguage(locale2) {
+  const primary = locale2?.trim().toLowerCase().split(/[-_]/, 1)[0];
+  return primary === "ru" || primary === "zh" ? primary : "en";
+}
+var FORMAT_LOCALES = { en: "en", ru: "ru", zh: "zh-CN" };
+var INTERFACE_LANGUAGES = ["auto", "en", "ru", "zh"];
+function interfaceLanguageSetting(value) {
+  return value === "en" || value === "ru" || value === "zh" || value === "auto" ? value : "ru";
+}
+function resolveInterfaceLanguage(value, locale2) {
+  const setting = interfaceLanguageSetting(value);
+  return setting === "auto" ? localeLanguage(locale2) : setting;
+}
+function lookup(tree, path) {
+  let node2 = tree;
+  for (const part of path.split(".")) {
+    node2 = node2 && typeof node2 === "object" && Object.hasOwn(node2, part) ? node2[part] : void 0;
+  }
+  return typeof node2 === "string" ? node2 : void 0;
+}
+var intl = (language) => ({
+  numbers: new Intl.NumberFormat(FORMAT_LOCALES[language]),
+  plurals: new Intl.PluralRules(FORMAT_LOCALES[language])
+});
+var formats = { en: intl("en"), ru: intl("ru"), zh: intl("zh") };
+function translator(catalogues2, language) {
+  const { numbers } = formats[language];
+  return (key2, vars = {}) => {
+    const count = vars.count;
+    const resource = (locale2) => {
+      const tree = catalogues2[locale2];
+      if (typeof count === "number") {
+        const category = formats[locale2].plurals.select(count);
+        const plural = lookup(tree, `${key2}_${category}`) ?? lookup(tree, `${key2}_other`);
+        if (plural !== void 0) return plural;
+      }
+      return lookup(tree, key2);
+    };
+    const message = resource(language) ?? resource("en") ?? key2;
+    return message.replace(/\{\{(\w+)\}\}/g, (_, name2) => {
+      if (!Object.hasOwn(vars, name2)) return "";
+      const value = vars[name2];
+      return typeof value === "number" && name2 !== "seq" && name2 !== "subject" ? numbers.format(value) : String(value);
+    });
+  };
+}
+
+// src/shared/presentation.ts
+var en = {
+  status: {
+    team: "Teams",
+    active: "Teams {{count}}",
+    working: "{{count}} working",
+    confirm: "{{count}} to confirm",
+    tooltip: "Ensemble: open the panel"
+  },
+  command: {
+    noRun: "No team run yet.",
+    installed: "Installed {{path}}. Other agents and shells can run `orca-ensemble help` to drive teams (with ~/.local/bin on the PATH, or by its full path).",
+    installFailed: "Could not install the command: {{error}}",
+    startHere: "Pick a team in the Ensemble panel on the right and start. You can also begin a new agent's first prompt with @team."
+  },
+  error: {
+    noCli: "The orca CLI was not found (it is neither beside Orca nor named by ORCA_CLI_COMMAND, ORCA_CLI_BIN_DIR or PATH), so members can't be started or messaged in the background.",
+    wsl: "Agent teams can't run in a WSL workspace yet: its agents can't reach the plugin. Pick a Windows workspace.",
+    noWorkspace: "Pick a workspace or a project.",
+    teamFile: "The team file {{file}} could not be read.",
+    preset: "The preset was not found.",
+    gone: "That session is gone.",
+    locked: "This session is locked to {{mode}} mode.",
+    noRun: "The run was not found.",
+    openReport: "Orca could not open the run report.",
+    checkout: "That checkout is not a workspace in Orca.",
+    planner: "Choose a planner agent first.",
+    workspaceWithoutLead: "Orca created the workspace but did not start the lead.",
+    noAgent: "Orca did not start {{agent}}."
+  },
+  launch: {
+    chat: "{{agent}}: this agent takes a model only as a chat; it was started as one.",
+    effort: "{{agent}}: this agent doesn't take that effort at launch; it runs its own default effort."
+  },
+  mode: { team: "team", delegation: "delegation" }
+};
+var zh = {
+  status: { team: "团队", active: "团队 {{count}}", working: "{{count}} 工作中", confirm: "{{count}} 待确认", tooltip: "智能体团队：打开面板" },
+  command: {
+    noRun: "还没有团队运行。",
+    installed: "已安装 {{path}}。其他 agent 或终端可以运行 `orca-ensemble help` 来驱动团队（需要 ~/.local/bin 在 PATH 上，否则用完整路径）。",
+    installFailed: "安装失败：{{error}}",
+    startHere: "在右侧「智能体团队」面板里选择团队并开始。也可以在新 agent 的第一条消息开头写 @team。"
+  },
+  error: {
+    noCli: "找不到 orca CLI（Orca 所在目录以及 ORCA_CLI_COMMAND、ORCA_CLI_BIN_DIR 和 PATH 均未找到），无法在后台启动成员或发送消息。",
+    wsl: "智能体团队暂时无法在 WSL 工作区运行，因为智能体无法连接插件。请选择 Windows 工作区。",
+    noWorkspace: "请选择工作区或项目。",
+    teamFile: "无法读取团队文件 {{file}}。",
+    preset: "找不到预设。",
+    gone: "该会话已不存在。",
+    locked: "本会话已锁定为{{mode}}模式。",
+    noRun: "找不到该运行。",
+    openReport: "Orca 无法打开运行报告。",
+    checkout: "此检出目录不是 Orca 的工作区。",
+    planner: "请先选择规划智能体。",
+    workspaceWithoutLead: "Orca 创建了工作区，但没有启动协调器。",
+    noAgent: "Orca 没有启动 {{agent}}。"
+  },
+  launch: {
+    chat: "{{agent}}：这个智能体只有以聊天方式运行才接收模型，已按聊天启动。",
+    effort: "{{agent}}：这个智能体不接受所指定的推理强度，改用它自己的默认强度。"
+  },
+  mode: { team: "团队", delegation: "委派" }
+};
+var ru = {
+  status: {
+    team: "Команды",
+    active: "Команды: {{count}}",
+    working: "в работе: {{count}}",
+    confirm: "ждут подтверждения: {{count}}",
+    tooltip: "Открыть панель Ensemble"
+  },
+  command: {
+    noRun: "Запусков команды пока нет.",
+    installed: "Команда установлена в {{path}}. В терминале или другом агенте используйте `orca-ensemble help`. Добавьте ~/.local/bin в PATH или укажите полный путь.",
+    installFailed: "Не удалось установить команду: {{error}}",
+    startHere: "Выберите команду на правой панели Ensemble и запустите её. Для запуска также можно начать первое сообщение новому агенту с @team."
+  },
+  error: {
+    noCli: "Не удалось найти orca CLI рядом с Orca, через ORCA_CLI_COMMAND, ORCA_CLI_BIN_DIR или PATH. Фоновый запуск исполнителей и отправка сообщений недоступны.",
+    wsl: "Агенты в рабочей области WSL не могут подключиться к плагину. Выберите рабочую область Windows.",
+    noWorkspace: "Выберите рабочую область или проект.",
+    teamFile: "Не удалось прочитать файл команды {{file}}.",
+    preset: "Шаблон не найден.",
+    gone: "Сессия больше недоступна.",
+    locked: "Для этой сессии зафиксирован режим «{{mode}}».",
+    noRun: "Запуск не найден.",
+    openReport: "Orca не удалось открыть отчёт о запуске.",
+    checkout: "Этот каталог не открыт в Orca как рабочая область.",
+    planner: "Сначала выберите агента для проектирования команды.",
+    workspaceWithoutLead: "Orca создала рабочую область, но координатор не запущен.",
+    noAgent: "Orca не удалось запустить {{agent}}."
+  },
+  launch: {
+    chat: "{{agent}} принимает модель только в режиме чата. Агент запущен в чате.",
+    effort: "{{agent}} не поддерживает заданный уровень рассуждений при запуске. Используется уровень по умолчанию."
+  },
+  mode: { team: "команда", delegation: "делегирование" }
+};
+var catalogues = { en, ru, zh };
+var presentation = (language) => translator(catalogues, language);
+var englishPresentation = presentation("en");
+var fixedErrors = Object.entries(en.error).filter(([, text2]) => !text2.includes("{{"));
+function presentError(message, language) {
+  const local = presentation(language);
+  const known = fixedErrors.find(([, text2]) => text2 === message);
+  if (known) return local(`error.${known[0]}`);
+  const file = /^The team file (.+) could not be read\.$/s.exec(message)?.[1];
+  if (file) return local("error.teamFile", { file });
+  const agent = /^Orca did not start (.+)\.$/s.exec(message)?.[1];
+  if (agent) return local("error.noAgent", { agent });
+  const locked = /^This session is locked to (team|delegation) mode\.$/.exec(message)?.[1] ?? { "本会话已锁定为团队模式。": "team", "本会话已锁定为委派模式。": "delegation" }[message];
+  if (locked === "team" || locked === "delegation") return local("error.locked", { mode: local(`mode.${locked}`) });
+  return message;
+}
+function statusText(language, active, working, briefs) {
+  const local = presentation(language);
+  return [
+    active ? local("status.active", { count: active }) : local("status.team"),
+    active ? local("status.working", { count: working }) : null,
+    briefs ? local("status.confirm", { count: briefs }) : null
+  ].filter(Boolean).join(" · ");
+}
+
 // src/shared/modes.ts
 var COLLAB_MODES = ["team", "delegation"];
 var TEAM_MODES = ["auto", ...COLLAB_MODES, "none"];
@@ -70,12 +243,44 @@ var MEMBER_TOOLS = {
 };
 var PLUGIN_MESSAGE_PREFIX = "[ensemble]";
 var LEGACY_MESSAGE_PREFIX = "[agent-team]";
-var PROMPT_LANGUAGES = ["zh", "en"];
+var PROMPT_LANGUAGES = ["zh", "en", "ru"];
 function languageFromLocale(locale2) {
-  return (locale2 ?? "").toLowerCase().startsWith("zh") ? "zh" : "en";
+  return localeLanguage(locale2);
 }
 function isPromptLanguage(value) {
   return typeof value === "string" && PROMPT_LANGUAGES.includes(value);
+}
+
+// src/worker/settings.ts
+function ensembleSettings(host, locale2) {
+  async function read() {
+    const values = await host.call("settings.get", {}).catch(() => null);
+    const settings = values?.settings ?? {};
+    return {
+      interfaceLanguage: interfaceLanguageSetting(settings.interfaceLanguage),
+      language: isPromptLanguage(settings.language) ? settings.language : "auto",
+      directive: settings.nativeDirective !== false,
+      defaultTeam: typeof settings.defaultTeam === "string" ? settings.defaultTeam : ""
+    };
+  }
+  async function languages() {
+    const settings = await read();
+    return {
+      interfaceLanguage: settings.interfaceLanguage,
+      agentLanguage: settings.language === "auto" ? languageFromLocale(locale2()) : settings.language
+    };
+  }
+  let writes = Promise.resolve();
+  function setInterfaceLanguage(value) {
+    if (!INTERFACE_LANGUAGES.includes(value)) return Promise.reject(new Error("Invalid interface language."));
+    const write = writes.then(async () => {
+      const result = await host.call("settings.set", { key: "interfaceLanguage", value });
+      if (!result?.ok) throw new Error("Orca did not save the setting.");
+    });
+    writes = write.catch(() => void 0);
+    return write;
+  }
+  return { read, languages, setInterfaceLanguage };
 }
 
 // src/shared/paths.ts
@@ -794,8 +999,8 @@ function excerpt(text2, max) {
 function newRunId(random = Math.random) {
   return `R${Math.floor(random() * 4294967296).toString(16).padStart(8, "0").toUpperCase()}`;
 }
-function memberName(member, zh = false) {
-  return member.title.trim().toLowerCase() === member.role.trim().toLowerCase() ? member.title : zh ? `${member.title}（${member.role}）` : `${member.title} (${member.role})`;
+function memberName(member, zh2 = false) {
+  return member.title.trim().toLowerCase() === member.role.trim().toLowerCase() ? member.title : zh2 ? `${member.title}（${member.role}）` : `${member.title} (${member.role})`;
 }
 function memberTitle(role, taken = []) {
   const name2 = role.trim();
@@ -1005,14 +1210,14 @@ function markCollected(run, now2, readSeq) {
 function finishMember(run, agentId, outcome, lastMessage2, now2) {
   const member = memberOf(run, agentId);
   if (!member) return run;
-  const zh = run.language === "zh";
+  const zh2 = run.language === "zh";
   const result = excerpt(lastMessage2, 4e3) || null;
   if (run.mode === "team" && outcome === "completed" && !member.retired && (member.roundOwed === run.round || heldTasks(run, agentId).length > 0)) {
     return updateMember(run, agentId, { state: "done", result, collected: false }, now2);
   }
   let next = updateMember(run, agentId, { state: outcome === "failed" ? "failed" : "done", result, collected: false, roundOwed: 0 }, now2);
   if (run.mode === "team" && member.doneRound !== run.round) {
-    const text2 = outcome === "failed" ? `${zh ? "（出错停止）" : "(stopped with an error)"} ${excerpt(lastMessage2, 600)}`.trim() : excerpt(lastMessage2, 1500) || (zh ? "（结束时没有最终回复）" : "(finished without a final reply)");
+    const text2 = outcome === "failed" ? `${zh2 ? "（出错停止）" : "(stopped with an error)"} ${excerpt(lastMessage2, 600)}`.trim() : excerpt(lastMessage2, 1500) || (zh2 ? "（结束时没有最终回复）" : "(finished without a final reply)");
     const pending = outcome === "completed" && run.tasks.some((task) => task.state === "todo" && task.role !== null && sameRole(task.role, member.role));
     next = addPost(next, { author: member.role, agentId, kind: pending ? "update" : "done", text: text2, to: [], files: [] }, now2).run;
   }
@@ -1025,12 +1230,12 @@ function finishMember(run, agentId, outcome, lastMessage2, now2) {
   if (held.length) {
     next = { ...next, tasks: next.tasks.map((task) => held.includes(task) ? { ...task, state: "todo", owner: null, ownerTitle: null, plan: null, returnedBy: agentId, updatedAt: now2 } : task) };
     const ids = held.map((task) => task.id).join(", ");
-    next = addPost(next, { author: "lead", agentId: run.leadAgentId, kind: "note", text: zh ? `${member.title} 本轮结束时没有完成 ${ids}，已放回任务板。` : `${member.title} ended its turn without finishing ${ids}; back on the board.`, to: [], files: [] }, now2).run;
+    next = addPost(next, { author: "lead", agentId: run.leadAgentId, kind: "note", text: zh2 ? `${member.title} 本轮结束时没有完成 ${ids}，已放回任务板。` : `${member.title} ended its turn without finishing ${ids}; back on the board.`, to: [], files: [] }, now2).run;
   }
   const kept = new Set(next.tasks.filter((task) => task.owner === agentId && task.state === "doing").flatMap((task) => task.files));
   return { ...next, claims: next.claims.filter((claim2) => claim2.agentId !== agentId || kept.has(claim2.path)) };
 }
-var say = (run, en, zh) => run.language === "zh" ? zh : en;
+var say = (run, en2, zh2) => run.language === "zh" ? zh2 : en2;
 var sameRole = (a, b) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
 function taskOf(run, id) {
   return run.tasks.find((task) => task.id.toLowerCase() === id.trim().toLowerCase());
@@ -1354,6 +1559,43 @@ var WORDS = {
     paren: (text2) => `（${text2}）`,
     shortened: (readOne) => `（以上结果和计划有删节。读取单个任务全文：${readOne}。）`,
     detail: { role: "角色", owner: "负责人", after: "依赖", addedBy: "创建者", updated: "更新于", detail: "说明", result: "结果", plan: "计划", leadSaid: "协调器", sentBack: "被打回", waiting: "等待中" }
+  },
+  ru: {
+    taskState: { todo: "к выполнению", doing: "в работе", done: "готово", dropped: "отменено" },
+    waitsFor: "ожидает",
+    anyone: "любая роль",
+    result: "результат",
+    plan: "план",
+    planStatus: { pending: "на согласовании", approved: "согласован", rejected: "возвращён" },
+    lead: "координатор",
+    sentBack: "возвращено на доработку",
+    files: "файлы",
+    noTasks: "На доске пока нет задач.",
+    tasks: "Задачи",
+    round: "раунд",
+    empty: "На доске пока нет сообщений.",
+    noNew: (seq) => `После #${seq} нет новых сообщений.`,
+    more: (seq) => `… после #${seq} есть ещё сообщения. Продолжи чтение с since ${seq}.`,
+    inbox: (count) => `📬 Новые сообщения для тебя (${count}):`,
+    requirements: "Требования",
+    acceptance: "Критерии приёмки",
+    constraints: "Ограничения",
+    outOfScope: "Вне рамок задачи",
+    memberState: { working: "работает", done: "закончил", attention: "требуется внимание", failed: "ошибка" },
+    runState: { closed: "закрыт", finished: "завершён", progress: "в работе" },
+    run: (id, mode, pattern, title) => `Запуск ${id} (${mode}, ${pattern}) «${title}»`,
+    roundOf: (round, rounds) => `раунд ${round} из ${rounds}`,
+    batch: (round) => `пакет ${round}`,
+    task: "задача",
+    claims: "Занятые файлы",
+    noMembers: "исполнителей пока нет",
+    board: (count, unread) => `Доска: сообщений ${count}, непрочитанных ${unread}.`,
+    mode: { team: "команда", delegation: "делегирование" },
+    colon: ": ",
+    comma: ", ",
+    paren: (text2) => ` (${text2})`,
+    shortened: (readOne) => `(Планы и результаты сокращены. Чтобы прочитать задачу целиком: ${readOne}.)`,
+    detail: { role: "Роль", owner: "Исполнитель", after: "Зависимости", addedBy: "Автор", updated: "Обновлено", detail: "Описание", result: "Результат", plan: "План", leadSaid: "Координатор", sentBack: "Возвращено", waiting: "ожидает" }
   }
 };
 var LINE_CUT = 200;
@@ -1403,7 +1645,7 @@ function postLine(post, lang = "en") {
   const to = post.to.length ? ` → ${post.to.join(", ")}` : "";
   const files = post.files.length ? `
   ${w.files}${w.colon}${post.files.join(", ")}` : "";
-  const round = lang === "zh" ? `[第 ${post.round} 轮]` : `[round ${post.round}]`;
+  const round = lang === "zh" ? `[第 ${post.round} 轮]` : `[${w.round} ${post.round}]`;
   return `#${post.seq} ${round} ${post.author} · ${post.kind}${to}
 ${post.text.split("\n").map((line) => `  ${line}`).join("\n")}${files}`;
 }
@@ -8494,10 +8736,323 @@ function memberStartPrompt2(team, role, work) {
 ${work}`;
 }
 
+// src/shared/prompt-ru.ts
+var prompt_ru_exports = {};
+__export(prompt_ru_exports, {
+  assignmentPrompt: () => assignmentPrompt3,
+  broadcastPrompt: () => broadcastPrompt3,
+  chatNote: () => chatNote3,
+  delegationTaskPrompt: () => delegationTaskPrompt3,
+  leadAttentionPrompt: () => leadAttentionPrompt3,
+  leadNoticePrompt: () => leadNoticePrompt3,
+  leadStartPrompt: () => leadStartPrompt3,
+  memberStartPrompt: () => memberStartPrompt3,
+  memberSystemPrompt: () => memberSystemPrompt3,
+  mentionPrompt: () => mentionPrompt3,
+  modeChangedPrompt: () => modeChangedPrompt3,
+  orchestratorPrompt: () => orchestratorPrompt3,
+  planReviewedPrompt: () => planReviewedPrompt3,
+  planWaitingPrompt: () => planWaitingPrompt3,
+  roleHeader: () => roleHeader3,
+  stalledLine: () => stalledLine3,
+  taskReminderPrompt: () => taskReminderPrompt3,
+  teamChangedMessage: () => teamChangedMessage3,
+  teamKickoffPrompt: () => teamKickoffPrompt3,
+  teamRoundPrompt: () => teamRoundPrompt3,
+  verdictLine: () => verdictLine3
+});
+var T3 = LEAD_TOOLS;
+var M3 = MEMBER_TOOLS;
+var LANGUAGE_RULE2 = "Отвечай по-русски. Пиши бриф, заголовки и описания задач, планы, отчёты и сообщения на доске по-русски. Сохраняй исходное написание кода, путей, команд, параметров, ключей и значений протокола JSON.";
+var MODE_LINE3 = {
+  auto: "auto: выбирай командный режим или делегирование по запросу.",
+  team: "team: согласуй требования и начни командный запуск.",
+  delegation: "delegation: раздели запрос на независимые задачи и делегируй их.",
+  none: "none: работай один, без исполнителей."
+};
+function commandUsage3() {
+  return [
+    `## Команда ${TEAM_BIN}`,
+    `Для работы с командой используй только \`${TEAM_BIN}\`. Плагин добавил её в PATH. Вызови её из оболочки: \`${TEAM_BIN} <command> '<json>'\`. Для длинного текста передавай JSON через stdin:`,
+    "```sh",
+    `${TEAM_BIN} delegate <<'JSON'`,
+    '{"tasks":[{"role":"api","task":"..."}]}',
+    "JSON",
+    "```",
+    `\`${TEAM_BIN} help\` показывает команды, \`${TEAM_BIN} help <command>\` — поля одной команды. Читай вывод целиком: к нему добавляются адресованные тебе сообщения и планы на согласование.`
+  ];
+}
+function teamRoster(team) {
+  const roles = team.roles.length ? ["| Роль | Агент и модель | Папки |", "| --- | --- | --- |", ...team.roles.map((role) => `| ${role.name} | ${runtimeLabel(role)} | ${role.folders.join(", ") || "(любые)"} |`)] : ["Постоянных ролей нет. Распредели задачи между кандидатами по их описаниям."];
+  const notes = team.roles.filter((role) => role.instructions.trim()).map((role) => `- ${role.name}: ${role.instructions.trim()}`);
+  const candidates = team.candidates.flatMap((candidate) => [
+    `- ${candidate.name} (${runtimeLabel(candidate)})`,
+    ...candidate.notes.trim() ? candidate.notes.trim().split("\n").map((line) => `  ${line.trim()}`).filter((line) => line.trim()) : ["  (описания нет: подбирай работу по возможностям модели)"]
+  ]);
+  return [
+    ...roles,
+    "Плагин запускает исполнителей в твоей рабочей области с агентом и моделью соответствующей роли.",
+    ...notes.length ? ["", "## Инструкции для ролей", ...notes] : [],
+    ...candidates.length ? [
+      "",
+      "## Кандидаты",
+      ...candidates,
+      "",
+      "- Назначай задачи по сильным сторонам кандидатов. Учитывай стоимость и скорость, если они указаны. Соблюдай ограничения из описания кандидата даже при назначении более широкой задачи. Если подходящего кандидата нет, сделай работу сам или сообщи пользователю.",
+      `- Передавая задачу кандидату через \`${T3.delegate}\` или доску задач, укажи короткое имя роли строчными латинскими буквами в \`role\` (например api, tester или docs) и имя кандидата в \`candidate\`. Роль создаётся на эту сессию с агентом, моделью и описанием кандидата. Повторно используй роль для той же работы. Имя кандидата само по себе не задаёт роль.`,
+      `- Чтобы задать роли инструкции или папки либо сменить кандидата, используй \`${T3.role}\` и передай имя роли, кандидата, инструкции и папки. У роли будут агент и модель кандидата.`,
+      "- Постоянные роли по-прежнему доступны. При распределении задач кратко объясни, что получает каждый кандидат и почему, со ссылкой на описание."
+    ] : []
+  ];
+}
+function delegationRules3(team) {
+  const noFit = team.candidates.length ? "Если подходящей роли нет, выбери кандидата по описанию." : "Роль `helper` используй, только если другой подходящей роли нет. Она использует твоего агента и модель.";
+  return [
+    `## Делегирование (${MODE_SPECS.delegation.pattern})`,
+    "Раздели запрос на части. Исполнители работают отдельно и отчитываются тебе. Подведи итоги.",
+    `1. Назначь задачи ролям по их папкам и инструкциям. ${noFit}`,
+    `2. Один раз вызови \`${T3.delegate}\` со всеми задачами. Исполнитель видит только своё поручение. Включи в каждое поручение контекст, файлы, критерии приёмки и требования к отчёту.`,
+    "3. Задачи с общими файлами поручай одной роли или делегируй их последовательно.",
+    `4. Заверши ход. Плагин сообщит, когда все исполнители завершат работу, кто-то напишет тебе или запросит разрешение пользователя. После уведомления вызови \`${T3.wait}\` для получения результатов. Если нужны правки, отправь их через \`${T3.send}\` и снова заверши ход.`,
+    "5. Сообщи, что сделала каждая роль, какие проверки прошли и что осталось. Ответ после получения результатов станет итогом пакета."
+  ];
+}
+function teamRules3() {
+  return [
+    `## Командный режим (${MODE_SPECS.team.pattern})`,
+    "Ты координатор команды. Согласуй требования с пользователем, составь задачи на общей доске, согласуй планы, проверь работу исполнителей и объедини результаты. Не пересылай запрос пользователя дословно.",
+    "1. Перескажи запрос своими словами. Уточни объём, критерии приёмки, ограничения, приоритеты и состав ролей. Задавай до пяти вопросов за раз. На этом этапе можно читать файлы, запускать исполнителей и изменять файлы пока нельзя.",
+    `2. Составь бриф: заголовок, цель, требования, критерии приёмки, ограничения и исключения. Для каждой задачи укажи заголовок, условия выполнения, роль (или оставь доступной всем), зависимости и изменяемые файлы. Укажи \`planApproval\`, если пользователь хочет согласовывать планы исполнителей. Запиши бриф и план через \`${T3.brief}\`, покажи пользователю, попроси подтвердить или поправить и заверши ход.`,
+    `3. После подтверждения вызови \`${T3.kickoff}\` и передай точную цитату ответа пользователя в \`userConfirmation\`. Плагин проверяет, что ответ получен после записи брифа. Пользователь может подтвердить бриф на панели Ensemble. После правок заново запиши бриф через \`${T3.brief}\`.`,
+    "4. Плагин публикует бриф, добавляет задачи на доску и запускает исполнителей по ролям. Исполнители берут готовые задачи, отмечают их выполнение и переходят к следующим. Плагин также назначает открытые задачи свободным исполнителям и запускает нужные роли. Команда общается через доску. После выполнения плагин запускает раунд взаимной проверки. Задачи, не соответствующие брифу, возвращаются на доработку.",
+    `5. После \`${T3.kickoff}\` заверши ход. Плагин пришлёт уведомление о плане на согласование, сообщении исполнителя, запросе разрешения или завершении раунда. Согласуй или возвращай планы через \`${T3.tasks}\`, отвечай через \`${T3.broadcast}\` или \`${T3.send}\` и добавляй, переназначай, переоткрывай или отменяй задачи через \`${T3.tasks}\`. Затем снова заверши ход. \`${T3.wait}\` сразу выдаёт уже полученные результаты.`,
+    `6. По завершении запуска прочитай доску (\`${T3.board}\`), проверь каждый критерий приёмки по результатам задач и верни несоответствующие задачи на доработку (\`${T3.tasks}\`). Дождавшись уведомления о выполнении, сообщи пользователю, что сделано, какие проверки прошли и что осталось.`,
+    `7. Когда пользователь примет результат, вызови \`${T3.close}\`. Если последующий запрос меняет требования, снова согласуй бриф.`
+  ];
+}
+function orchestratorPrompt3(team, source) {
+  return [
+    "Ты координатор команды агентов в Orca. Пользователь общается с тобой. Исполнители работают в твоей рабочей области, каждый на своём агенте в чате Orca или терминале согласно настройкам команды.",
+    LANGUAGE_RULE2,
+    team.goal.trim() ? `Цель команды: ${team.goal.trim()}` : "",
+    `Источник команды: ${source}.`,
+    "",
+    ...commandUsage3(),
+    "",
+    "## Команда",
+    ...teamRoster(team),
+    "",
+    "## Режим совместной работы",
+    `Настройка команды: ${MODE_LINE3[team.mode]}`,
+    `Перед выполнением запроса вызови \`${T3.status}\`. Команда показывает текущий режим сессии, состав команды, созданные роли и текущий запуск. Следуй режиму из вывода:`,
+    "- team или delegation: используй указанный режим.",
+    `- none: работай один. Команды \`${T3.delegate}\` и \`${T3.kickoff}\` недоступны.`,
+    "- auto: выбери командный режим для взаимозависимых задач, неясных требований или общей проверки гипотез. Выбери делегирование для независимых поручений с ясными границами. Кратко объясни выбор. Если пользователь указал режим, используй его. Первый запуск фиксирует режим на всю сессию.",
+    "Отвечай сам на вопросы о команде и её результатах, а также на небольшие запросы, которые нет смысла делить.",
+    "",
+    ...delegationRules3(team),
+    "",
+    ...teamRules3(),
+    "",
+    "## Правила",
+    `- Запускай исполнителей и общайся с ними только через \`${TEAM_BIN}\`. Не запускай их через \`orca agent launch\`, \`orca orchestration\`, механизм субагентов или другие инструменты. Ensemble назначает каждой роли агента, модель и место на панели команды.`,
+    `- Если \`${TEAM_BIN}\` недоступна или сообщает, что плагин не запущен, сообщи об этом пользователю и остановись.`,
+    "- Соблюдай границы папок ролей. Если исполнителю мешает запрос разрешения или ошибка, сообщи пользователю роль и причину."
+  ].filter((line, index, lines) => line !== "" || lines[index - 1] !== "").join("\n");
+}
+function leadStartPrompt3(team, source, request) {
+  const head = `${PLUGIN_MESSAGE_PREFIX} Ты координатор команды «${team.name || source}». Вызови \`${T3.status}\`, чтобы прочитать инструкции, состав команды и режим совместной работы. Следуй им всю сессию. Для запуска исполнителей и связи с ними используй \`${TEAM_BIN}\`. ${LANGUAGE_RULE2}`;
+  return request.trim() ? `${head}
+
+Запрос пользователя:
+${request.trim()}` : `${head}
+
+Кратко представь команду: роли, кандидатов, их агентов и модели, а также режим. Сообщи, что готов к запросу. Пока не запускай исполнителей.`;
+}
+function teamChangedMessage3(team, source) {
+  return [
+    `${PLUGIN_MESSAGE_PREFIX} Команда изменилась (${source}). Вызови \`${T3.status}\` и следуй обновлённым настройкам.`,
+    `Режим в настройках команды: ${MODE_LINE3[team.mode]}`
+  ].join("\n");
+}
+function memberSystemPrompt3(team, role) {
+  return [
+    `Ты исполнитель команды агентов Orca в роли «${role.name}». Поручения даёт координатор команды.`,
+    LANGUAGE_RULE2,
+    team.goal.trim() ? `Цель команды: ${team.goal.trim()}` : "",
+    role.folders.length ? `Твои папки: ${role.folders.join(", ")}. Работай в этих границах, если поручение не требует другого.` : "У роли нет ограничения по папкам. Соблюдай границы поручения.",
+    role.instructions.trim() ? `Инструкции роли: ${role.instructions.trim()}` : "",
+    `Работай с командой через \`${TEAM_BIN}\` в PATH (\`${TEAM_BIN} <command> '<json>'\` или JSON через stdin). Список команд: \`${TEAM_BIN} help\`. Адресованные тебе сообщения добавляются в вывод команды.`,
+    `Координатор укажет режим запуска. Делегированную задачу выполняй самостоятельно и завершай через \`${M3.report}\`. В командном запуске используй общую доску через \`${M3.read}\`, \`${M3.task}\`, \`${M3.post}\` и \`${M3.claim}\`.`
+  ].filter(Boolean).join("\n");
+}
+function roleHeader3(role) {
+  return [
+    `Твоя роль в сессии: ${role.name}.`,
+    role.instructions.trim() ? `Инструкции роли: ${role.instructions.trim()}` : "",
+    role.folders.length ? `Твои папки: ${role.folders.join(", ")}.` : ""
+  ].filter(Boolean).join(" ");
+}
+function delegationTaskPrompt3(run, task) {
+  return [
+    `${PLUGIN_MESSAGE_PREFIX} Поручение координатора в режиме делегирования (запуск ${run.id}).`,
+    "Выполняй задачу самостоятельно. Другие исполнители не видят твоё поручение, а ты не видишь их поручения. Твой результат получит координатор.",
+    LANGUAGE_RULE2,
+    "",
+    "## Задача",
+    task.trim(),
+    "",
+    "## Отчёт",
+    `Вызови \`${M3.report}\` и запиши в поле JSON \`result\` объёмом до 300 слов, что изменено (с путями), как это проверено и что осталось или заблокировано. Затем заверши ход. Если команда недоступна, отправь отчёт как итоговый ответ.`
+  ].join("\n");
+}
+function boardProtocol3(run) {
+  return [
+    `- Сначала прочитай бриф, задачи и сообщения через \`${M3.read}\`.`,
+    `- Перед работой забери готовую задачу через \`${M3.task} '{"action":"claim"}'\`. Для конкретной задачи добавь поле "id". Задачу можно взять после выполнения её зависимостей. Вместе с задачей закрепляются её файлы.`,
+    ...run.planApproval ? ['- В этом запуске требуется согласование плана. Взяв задачу, отправь через action "plan", id и text, что изменишь и как проверишь. Заверши ход. Плагин сообщит решение координатора. Приступай после согласования.'] : [],
+    '- По завершении отметь задачу выполненной (action "done", id, result: что изменено и как проверено). Затем возьми следующую готовую задачу своей роли или доступную всем.',
+    '- Для работы другой роли добавь задачу (action "add" с role). Если не можешь завершить задачу, верни её на доску (action "release") и сообщи причину.',
+    `- Прежде чем менять файлы вне списка задачи, закрепи их через \`${M3.claim}\`. Плагин отклоняет пути, уже закреплённые за другим исполнителем. Напиши ему на доске.`,
+    `- Для сообщения используй \`${M3.post}\`, в \`to\` укажи роли, имя исполнителя (например api 2), "lead" или "${TO_ALL}". Сообщения появятся в выводе команды или возобновят твою работу, если ты свободен. Отвечай на адресованные тебе вопросы.`,
+    '- Если готовых задач больше нет, опубликуй сообщение "done" с кратким итогом и заверши ход. Плагин уведомит, когда появится новая задача для тебя.'
+  ];
+}
+function teamKickoffPrompt3(run, brief, roster, role, header = "") {
+  const ready = run.tasks.filter((task) => taskReady(run, task) && (task.role === null || task.role.toLowerCase() === role.name.toLowerCase()));
+  return [
+    `${PLUGIN_MESSAGE_PREFIX} Начался командный запуск ${run.id}, раунд ${run.round} из ${run.rounds}. Пользователь и координатор согласовали бриф.`,
+    LANGUAGE_RULE2,
+    "",
+    briefText(brief, "ru"),
+    "",
+    "## Исполнители",
+    ...roster.map((entry) => `- ${entry.name}: папки ${entry.folders.join(", ") || "(любые)"}${entry.instructions.trim() ? ` · ${entry.instructions.trim()}` : ""}`),
+    `Твоя роль — «${role.name}».${header ? ` ${header}` : ""}`,
+    "",
+    "## Доска задач",
+    taskBoardText(run, "ru"),
+    ready.length ? `Доступные задачи: ${ready.map((task) => task.id).join(", ")}.` : "Для тебя пока нет готовых задач. Прочитай доску и помоги, если тебя попросят. Плагин уведомит, когда появится задача.",
+    "",
+    "## Порядок работы",
+    ...boardProtocol3(run)
+  ].join("\n");
+}
+function assignmentPrompt3(run, task, header = "") {
+  return [
+    `${PLUGIN_MESSAGE_PREFIX} Тебе назначена задача ${task.id} в командном запуске ${run.id}.${header ? ` ${header}` : ""}`,
+    "",
+    `${task.id}: ${task.title}`,
+    task.detail,
+    ...task.files.length ? [`Файлы: ${task.files.join(", ")}`] : [],
+    ...task.feedback ? [`Ранее возвращена на доработку: ${task.feedback}`] : [],
+    "",
+    run.planApproval ? `Отправь план (\`${M3.task}\`, action "plan") и заверши ход. Приступай после согласования.` : `Выполни задачу и отметь её готовой (\`${M3.task}\`, action "done", опиши изменения и проверки). Возьми следующую готовую задачу. Если задач больше нет, опубликуй "done" и заверши ход.`,
+    `Бриф и работу остальных можно посмотреть через \`${M3.read}\`.`
+  ].join("\n");
+}
+function verdictLine3(task) {
+  const title = `${task.id} «${task.title}»`;
+  return task.plan?.status === "approved" ? `Координатор согласовал план для ${title}${task.plan.feedback ? `: ${task.plan.feedback}` : "."} Выполни задачу и отметь её готовой (\`${M3.task}\`, action "done").` : `Координатор вернул план для ${title} на доработку: ${task.plan?.feedback ?? ""} Исправь и отправь его снова (\`${M3.task}\`, action "plan").`;
+}
+function planReviewedPrompt3(run, tasks) {
+  return [
+    `${PLUGIN_MESSAGE_PREFIX} Решение координатора по планам в запуске ${run.id}:`,
+    ...tasks.map((task) => `- ${verdictLine3(task)}`),
+    "",
+    'После выполнения возьми следующую готовую задачу или опубликуй "done" и заверши ход.'
+  ].join("\n");
+}
+function taskReminderPrompt3(run, tasks) {
+  return [
+    `${PLUGIN_MESSAGE_PREFIX} В командном запуске ${run.id} за тобой остались задачи: ${tasks.map((task) => `${task.id} «${task.title}»`).join(", ")}.`,
+    `- Если задача готова, отметь её выполненной (\`${M3.task}\`, action "done", id, result: изменения и проверки).`,
+    `- Если выполнить её не удаётся, верни задачу на доску (\`${M3.task}\`, action "release", id) и сообщи причину через \`${M3.post}\`.`,
+    "- Если работа продолжается или ты ждёшь ответа либо фоновой команды, кратко сообщи об этом и заверши ход. Задача останется за тобой."
+  ].join("\n");
+}
+function stalledLine3(run) {
+  const stuck = stalledTasks(run);
+  if (!stuck.length) return "";
+  return `Задачи остались за исполнителями, которые завершили ход: ${stuck.map((task) => `${task.id} (${task.ownerTitle ?? "?"})`).join(", ")}. Возобнови работу исполнителей через \`${T3.send}\` или верни задачи на доску (\`${T3.tasks}\`, state "todo", с полем role для переназначения).`;
+}
+function teamRoundPrompt3(run, since) {
+  return [
+    `${PLUGIN_MESSAGE_PREFIX} Командный запуск ${run.id}, раунд ${run.round} из ${run.rounds}: проверка.`,
+    `Прочитай доску (\`${M3.read} '{"since":${since}}'\`) и список задач. Сверь работу других исполнителей, затрагивающую твою область, с брифом и требованиями задач. Проверь общие интерфейсы, имена, форматы и файлы.`,
+    `Верни несоответствующую задачу на доработку (\`${M3.task}\`, action "reject", id, reason). Ответь на адресованные тебе сообщения и исправь свои задачи, если их вернули.`,
+    'Отправь "done" с результатами проверки и списком возвращённых задач или сообщи, что замечаний нет. Затем заверши ход.'
+  ].join("\n");
+}
+function mentionPrompt3(run, posts) {
+  return [
+    `${PLUGIN_MESSAGE_PREFIX} Командный запуск ${run.id}:`,
+    inboxText(posts, "ru"),
+    "",
+    `Выполни то, что касается твоей роли. Ответь автору через \`${M3.post}\` с kind "answer". Возьми готовую задачу через \`${M3.task}\`, если она есть. Иначе опубликуй "done" с итогом и заверши ход.`
+  ].join("\n");
+}
+function broadcastPrompt3(run, message, author = "lead") {
+  return [
+    `${PLUGIN_MESSAGE_PREFIX} Сообщение от ${author === "lead" ? "координатора" : author} на доске запуска ${run.id}, раунд ${run.round} из ${run.rounds}:`,
+    message.trim(),
+    "",
+    `Прочитай доску (\`${M3.read}\`), выполни поручение, отправь "done" с итогом и заверши ход.`
+  ].join("\n");
+}
+function leadNoticePrompt3(run) {
+  if (run.mode === "team") {
+    const open2 = run.tasks.filter((task) => task.state === "todo" || task.state === "doing").length;
+    const stalled = stalledLine3(run);
+    return `${PLUGIN_MESSAGE_PREFIX} В командном запуске ${run.id} «${run.title}» завершён раунд ${run.round} из ${run.rounds}.${open2 ? ` Открытых задач: ${open2}.` : ""}${stalled ? ` ${stalled}` : ""} Вызови \`${T3.wait}\` и \`${T3.board}\`. Сверь готовые задачи с критериями приёмки, верни несоответствующие (\`${T3.tasks}\`) и отчитайся пользователю.`;
+  }
+  return `${PLUGIN_MESSAGE_PREFIX} Делегированный запуск ${run.id} «${run.title}»: все исполнители завершили работу. Вызови \`${T3.wait}\` для получения результатов и отчитайся пользователю.`;
+}
+function leadAttentionPrompt3(run, mail, attention) {
+  const lines = [`${PLUGIN_MESSAGE_PREFIX} Запуск ${run.id} «${run.title}» требует внимания.`];
+  if (mail.length) lines.push("", inboxText(mail, "ru"), "", `Ответь через \`${T3.broadcast}\` или \`${T3.send}\`. Изменения требований сначала согласуй с пользователем.`);
+  if (attention.length) lines.push("", `Ожидают разрешения в терминале или чате: ${attention.map((member) => `${member.title} (${member.role})`).join(", ")}. Сообщи пользователю, какие исполнители ждут его ответа.`);
+  lines.push("", "Заверши ход. Плагин снова уведомит тебя, когда потребуется внимание.");
+  return lines.join("\n");
+}
+function planWaitingPrompt3(run, task) {
+  return `${PLUGIN_MESSAGE_PREFIX} План от ${task.ownerTitle ?? "исполнителя"} по задаче ${task.id} «${task.title}» в запуске ${run.id}:
+${task.plan?.text ?? ""}
+
+Согласуй план или верни его с комментариями (\`${T3.tasks}\`, review) и заверши ход. Плагин пришлёт следующее уведомление.`;
+}
+function modeChangedPrompt3(mode, configured) {
+  const now2 = mode ?? configured;
+  return `${PLUGIN_MESSAGE_PREFIX} Пользователь выбрал режим ${now2}${mode === null ? " (из настроек команды)" : ""}. ${MODE_LINE3[now2]} Применяй его со следующего запроса. Режим уже начатого запуска сохраняется.`;
+}
+function chatNote3(bin) {
+  const commands = isWindowsPath(bin) ? [`  '${bin}' status          (Git Bash, sh)`, `  & '${bin}.cmd' status    (PowerShell)`, `  "${bin}.cmd" status      (cmd)`] : [`  '${bin}' status`];
+  return [
+    `${PLUGIN_MESSAGE_PREFIX} В чате Orca \`${TEAM_BIN}\` не добавлена в PATH. Запускай её по полному пути в своей оболочке:`,
+    ...commands,
+    `Сообщения команды приходят как почта Orca от «Ensemble». Для ответа используй \`${TEAM_BIN}\` (например, ${M3.report}). Команда \`orca orchestration reply\` для этого не предназначена.`
+  ].join("\n");
+}
+function memberStartPrompt3(team, role, work) {
+  return `${memberSystemPrompt3(team, role)}
+
+${work}`;
+}
+
 // src/shared/prompts.ts
-var SETS = { en: prompt_exports, zh: prompt_zh_exports };
+var SETS = { en: prompt_exports, zh: prompt_zh_exports, ru: prompt_ru_exports };
 function promptsFor(language) {
-  return SETS[language ?? "en"];
+  return SETS[language ?? "en"] ?? prompt_exports;
+}
+
+// src/shared/templates.ts
+var NOTES = {
+  en: "Good at / suited for: …\nCost or speed: …\nDo not give it: …",
+  zh: "擅长 / 适合：…\n成本或速度：…\n不要交给它：…",
+  ru: "Сильные стороны и подходящие задачи: …\nСтоимость или скорость: …\nКакие задачи не поручать: …"
+};
+function candidateNotes(language) {
+  return NOTES[language];
 }
 
 // src/shared/planner.ts
@@ -8520,6 +9075,33 @@ var EXAMPLE_ZH = {
 function plannerPrompt(goal, file, language, known = KNOWN_AGENTS) {
   const given = goal.trim();
   const agents = known.join(" ");
+  if (language === "ru") {
+    const example = {
+      ...EXAMPLE,
+      name: "<короткое имя команды>",
+      goal: "<цель команды>",
+      language,
+      roles: [{ name: "<роль строчными латинскими буквами>", agent: "<agent cli>", model: "<необязательный ID модели>", folders: ["<относительный/путь>"], instructions: "<обязанности роли>" }],
+      candidates: [{ name: "<короткое имя, можно оставить пустым>", agent: "<agent cli>", model: "<необязательный ID модели>", notes: candidateNotes(language) }]
+    };
+    return [
+      "[ensemble] Спроектируй команду агентов для проекта и сохрани её в файле команды. Координатор ведёт работу, исполнители работают в его рабочей области каждый со своим CLI агента и моделью.",
+      given ? `Цель: ${given}` : "Цель не указана. Изучи README, структуру и основные исходные файлы проекта, затем сформулируй её.",
+      "",
+      `1. Проверь установленные CLI агентов: \`for a in ${agents}; do command -v $a >/dev/null && echo $a; done\`. Используй только установленные.`,
+      `2. Запиши JSON в ${file} относительно текущего каталога. При необходимости создай каталог. Сохрани ключи и форму примера.`,
+      "```json",
+      JSON.stringify(example, null, 2),
+      "```",
+      `3. Запусти \`agent-team check-team ${file}\` и исправь ошибки, пока проверка не пройдёт.`,
+      "4. Кратко опиши команду и режим по-русски. Остальные файлы проекта не изменяй.",
+      "",
+      'Используй mode со значением "delegation" для независимых поручений, "team" для связанных задач с общим брифом и доской, "none" для работы без исполнителей или "auto", если режим зависит от запроса.',
+      "Фиксированные роли делят проект на области ответственности. Кандидатов подбирай по сильным сторонам. Укажи хотя бы одну роль или одного кандидата.",
+      "Поле model можно оставить пустым или указать идентификатор, который принимает CLI агента.",
+      "Пиши goal, instructions и notes по-русски. Сохраняй исходное написание команд, путей и идентификаторов."
+    ].join("\n");
+  }
   if (language === "zh") {
     return [
       "[ensemble] 请为这个项目设计一个智能体团队，并把它写成团队文件。团队由一个协调器带领，成员在协调器的工作区里各自运行在自己的 agent CLI 和模型上。",
@@ -9958,11 +10540,11 @@ async function withLeadMail(leadId, result, lang) {
   const plans = pendingPlans(run);
   if (!mail.length && !plans.length) return result;
   if (mail.length) await store.mutate(run.id, (current) => markInbox(current, "lead", mail.at(-1).seq, now()));
-  const zh = lang === "zh";
+  const zh2 = lang === "zh";
   const extra = [
     inboxText(mail, lang),
-    plans.length ? `${zh ? `📝 等你审批的计划（${LEAD_TOOLS.tasks}，review）：` : `📝 Plans waiting for your approval (${LEAD_TOOLS.tasks}, review):`}
-${plans.map((task) => `- ${task.id} "${task.title}" ${zh ? "提交者" : "by"} ${task.ownerTitle}: ${excerpt(task.plan.text, 400)}`).join("\n")}` : ""
+    plans.length ? `${zh2 ? `📝 等你审批的计划（${LEAD_TOOLS.tasks}，review）：` : `📝 Plans waiting for your approval (${LEAD_TOOLS.tasks}, review):`}
+${plans.map((task) => `- ${task.id} "${task.title}" ${zh2 ? "提交者" : "by"} ${task.ownerTitle}: ${excerpt(task.plan.text, 400)}`).join("\n")}` : ""
   ].filter(Boolean).join("\n\n");
   return { ...result, text: `${result.text ?? ""}
 
@@ -10024,13 +10606,13 @@ function overlappingRoles(specs) {
   return pairs;
 }
 function buildTools(lang) {
-  const zh = lang === "zh";
-  const tr = (en, cn) => zh ? cn : en;
+  const zh2 = lang === "zh";
+  const tr = (en2, cn) => zh2 ? cn : en2;
   const P = promptsFor(lang);
   const L = LEAD_TOOLS;
   const leadMail = (leadId, result) => withLeadMail(leadId, result, lang);
-  const modeName = (mode) => zh ? { auto: "自动", team: "团队", delegation: "委派", none: "无" }[mode] : mode;
-  const MODE_HINT = zh ? {
+  const modeName = (mode) => zh2 ? { auto: "自动", team: "团队", delegation: "委派", none: "无" }[mode] : mode;
+  const MODE_HINT = zh2 ? {
     auto: `按需求选择：团队模式（先与用户对接需求，${L.brief}，用户确认后 ${L.kickoff}）或委派模式（${L.delegate}）。第一次启动运行后，本会话就固定为那个模式。`,
     team: `团队模式：先和用户确定需求简报与任务计划（${L.brief}），再 ${L.kickoff}。${L.delegate} 会被拒绝。`,
     delegation: `委派模式：拆分需求后运行 ${L.delegate}。${L.kickoff} 会被拒绝。`,
@@ -10154,8 +10736,8 @@ function buildTools(lang) {
       const page = boardPage(run, run.leadReadSeq, BOARD_LIMIT);
       return { text: [runSummary(run, leadReadsOne), "", tr(`Board since your last read (${unread} posts):`, `你上次读取后的黑板（${unread} 条）：`), page.text, page.more ? tr(`Read the rest with ${L.board}.`, `其余内容用 ${L.board} 读取。`) : ""].filter(Boolean).join("\n"), readSeq: page.lastSeq };
     }
-    const state = (member) => zh ? { working: "进行中", done: "已完成", attention: "需处理", failed: "失败" }[member.state] : member.state;
-    const members2 = run.members.map((member) => [`## ${memberName(member, zh)}: ${state(member)}`, member.state === "working" || member.state === "attention" ? tr("(no result yet)", "（还没有结果）") : member.result ?? tr("(finished without a final reply)", "（结束时没有最终回复）")].join("\n"));
+    const state = (member) => zh2 ? { working: "进行中", done: "已完成", attention: "需处理", failed: "失败" }[member.state] : member.state;
+    const members2 = run.members.map((member) => [`## ${memberName(member, zh2)}: ${state(member)}`, member.state === "working" || member.state === "attention" ? tr("(no result yet)", "（还没有结果）") : member.result ?? tr("(finished without a final reply)", "（结束时没有最终回复）")].join("\n"));
     return { text: [runSummary(run), "", ...members2].join("\n\n"), readSeq: run.leadReadSeq };
   };
   const notInTeam = tr("You are not in a team run right now, so there is no board. Report in your final reply; the lead reads it.", "你现在不在团队运行中，没有黑板。请在最终回复里汇报，协调器会阅读。");
@@ -10291,7 +10873,7 @@ function buildTools(lang) {
       run = await store.mutate(run.id, (current) => addBatch(current, { title: title?.trim() || excerpt(tasks[0].task, 60), reason: reason?.trim() ?? "", warnings: overlaps.map(([a, b]) => `${a} ↔ ${b}`), followUp: false }, now()));
       const lines = [];
       for (const { spec, tasks: parts } of byRole.values()) {
-        const task = parts.length === 1 ? parts[0] : parts.map((part, index) => `### ${tr("Part", "第")} ${index + 1}${zh ? " 部分" : ""}
+        const task = parts.length === 1 ? parts[0] : parts.map((part, index) => `### ${tr("Part", "第")} ${index + 1}${zh2 ? " 部分" : ""}
 ${part}`).join("\n\n");
         const header = headerFor(spec, lang);
         try {
@@ -10512,7 +11094,7 @@ ${check.errors.map((error2) => `- ${error2}`).join("\n")}`);
           const after = taskOf(state, change.id);
           if (before?.state === "doing" && before.owner && before.ownerTitle && after?.owner !== before.owner) {
             const reason = change.feedback ? ` (${change.feedback.trim()})` : "";
-            const text2 = zh ? `${before.id}「${before.title}」：协调器${after?.state === "dropped" ? "已取消这个任务" : "已把它从你这里收回"}${reason}。请停止这个任务。` : `${before.id} "${before.title}": the lead ${after?.state === "dropped" ? "dropped it" : "took it off you"}${reason}. Stop working on it.`;
+            const text2 = zh2 ? `${before.id}「${before.title}」：协调器${after?.state === "dropped" ? "已取消这个任务" : "已把它从你这里收回"}${reason}。请停止这个任务。` : `${before.id} "${before.title}": the lead ${after?.state === "dropped" ? "dropped it" : "took it off you"}${reason}. Stop working on it.`;
             state = addPost(state, { author: "lead", agentId: agent.id, kind: "note", text: text2, to: [before.ownerTitle], files: [] }, now()).run;
           }
         }
@@ -10713,8 +11295,8 @@ ${page.text}`));
       }
       const open2 = run.tasks.filter((task) => task.state === "todo" || task.state === "doing");
       const ids = open2.map((task) => task.id).join(", ");
-      const stoppedNote = zh ? `已停止 ${stopped} 个成员的 Orca 工作单元。` : ` Stopped ${stopped} member worker${stopped === 1 ? "" : "s"} in Orca.`;
-      return ok(zh ? `已结束运行 ${run.id}「${run.title}」。${archiveMembers ? `已关闭 ${archived} 个成员的终端。${stopped ? stoppedNote : ""}` : ""}${open2.length ? `还有 ${open2.length} 个任务未完成：${ids}。` : ""}` : `Closed run ${run.id} "${run.title}".${archiveMembers ? ` Closed ${archived} member terminal${archived === 1 ? "" : "s"}.${stopped ? stoppedNote : ""}` : ""}${open2.length ? ` ${open2.length} task${open2.length === 1 ? " was" : "s were"} still open: ${ids}.` : ""}`);
+      const stoppedNote = zh2 ? `已停止 ${stopped} 个成员的 Orca 工作单元。` : ` Stopped ${stopped} member worker${stopped === 1 ? "" : "s"} in Orca.`;
+      return ok(zh2 ? `已结束运行 ${run.id}「${run.title}」。${archiveMembers ? `已关闭 ${archived} 个成员的终端。${stopped ? stoppedNote : ""}` : ""}${open2.length ? `还有 ${open2.length} 个任务未完成：${ids}。` : ""}` : `Closed run ${run.id} "${run.title}".${archiveMembers ? ` Closed ${archived} member terminal${archived === 1 ? "" : "s"}.${stopped ? stoppedNote : ""}` : ""}${open2.length ? ` ${open2.length} task${open2.length === 1 ? " was" : "s were"} still open: ${ids}.` : ""}`);
     }
   });
   const readTool = defineTool({
@@ -10825,7 +11407,7 @@ ${tr("Claimed paths", "已认领的路径")}: ${run.claims.map((claim2) => `${cl
       });
       if (conflicts.length) {
         await store.log(found.run.id, [{ component: "claims", action: "conflict", direction: "in", from: agent.id, to: [...new Set(conflicts.map((conflict) => conflict.heldBy))], subject: conflicts.map((conflict) => conflict.path).join(", "), note: conflicts.map((conflict) => `${conflict.held} (${conflict.heldBy})`).join(", ") }]);
-        return withMail(found.run.id, agent.id, fail(zh ? `没有认领任何路径：${conflicts.map((conflict) => `${conflict.path} 与 ${conflict.held} 重叠（被 ${conflict.heldBy} 持有）`).join("；")}。请在黑板上问对方（${MEMBER_TOOLS.post}，kind "question"，设置 "to"），不要直接修改。` : `Nothing claimed: ${conflicts.map((conflict) => `${conflict.path} overlaps ${conflict.held}, held by ${conflict.heldBy}`).join("; ")}. Ask them on the board (${MEMBER_TOOLS.post} kind "question" with "to") instead of editing it.`));
+        return withMail(found.run.id, agent.id, fail(zh2 ? `没有认领任何路径：${conflicts.map((conflict) => `${conflict.path} 与 ${conflict.held} 重叠（被 ${conflict.heldBy} 持有）`).join("；")}。请在黑板上问对方（${MEMBER_TOOLS.post}，kind "question"，设置 "to"），不要直接修改。` : `Nothing claimed: ${conflicts.map((conflict) => `${conflict.path} overlaps ${conflict.held}, held by ${conflict.heldBy}`).join("; ")}. Ask them on the board (${MEMBER_TOOLS.post} kind "question" with "to") instead of editing it.`));
       }
       return withMail(found.run.id, agent.id, ok(tr(`Claimed ${paths.join(", ")}. Your claims are released when you post "done" or your turn ends.`, `已认领 ${paths.join(", ")}。发 "done" 帖子或本轮结束时会自动释放。`)));
     }
@@ -10940,7 +11522,7 @@ ${tr("Claimed paths", "已认领的路径")}: ${run.claims.map((claim2) => `${cl
             error2 = result.error;
             rejected = result.task;
             if (!result.task) return result.run;
-            const text2 = zh ? `已打回 ${result.task.id}「${result.task.title}」：${input.reason.trim()}` : `Sent ${result.task.id} "${result.task.title}" back: ${input.reason.trim()}`;
+            const text2 = zh2 ? `已打回 ${result.task.id}「${result.task.title}」：${input.reason.trim()}` : `Sent ${result.task.id} "${result.task.title}" back: ${input.reason.trim()}`;
             return addPost(result.run, { author: member.role, agentId: agent.id, kind: "finding", text: text2, to: result.task.role ? [result.task.role] : [TO_ALL], files: result.task.files }, now()).run;
           });
           if (rejected) reply = tr(`${rejected.id} goes back to ${rejected.role ?? "anyone"} with your reason.`, `${rejected.id} 已带着你的理由退回给 ${rejected.role ?? "任何人"}。`);
@@ -10992,7 +11574,7 @@ ${tr("Claimed paths", "已认领的路径")}: ${run.claims.map((claim2) => `${cl
     member: [readTool, taskTool, postTool, claimTool, reportTool].map((tool) => as(tool, (agentId) => agentId))
   };
 }
-var TOOLSETS = { en: buildTools("en"), zh: buildTools("zh") };
+var TOOLSETS = { en: buildTools("en"), zh: buildTools("zh"), ru: buildTools("ru") };
 function typeOf(spec) {
   if (!spec) return "any";
   if (Array.isArray(spec.anyOf)) return spec.anyOf.map(typeOf).join(" | ");
@@ -11415,8 +11997,8 @@ function createApi(deps) {
   }
   async function noteLaunchAdjustment(agent, note) {
     if (!note) return;
-    const lang = languageFromLocale(deps.locale());
-    await adapter.notify("Ensemble", launchNoteText(agent, note, lang)).catch(() => void 0);
+    const lang = await deps.interfaceLanguage?.() ?? languageFromLocale(deps.locale());
+    await adapter.notify("Ensemble", presentation(lang)(note === "chat" ? "launch.chat" : "launch.effort", { agent })).catch(() => void 0);
   }
   function notInWsl(path) {
     if ((deps.platform ?? process.platform) === "win32" && isWslPath(path)) throw new Error("Agent teams can't run in a WSL workspace yet: its agents can't reach the plugin. Pick a Windows workspace.");
@@ -11458,7 +12040,7 @@ ${prompt}`, chatPrompt: chatMarked, surface: "terminal" });
       return { terminalId: made.terminalId, workspaceId: made.workspaceId, path: made.path };
     }
     const path = input.workspacePath ?? input.projectPath;
-    if (!path) throw new Error("Pick a workspace or a project.");
+    if (!path) throw new Error(englishPresentation("error.noWorkspace"));
     await store2.addLaunch({ id: launchId, kind: "lead", prompt, systemPrompt, lead: { ...base, workspaceId: null, path }, createdAt: (/* @__PURE__ */ new Date()).toISOString() });
     const { terminalId } = await startLead({ path, team, prompt: marked, chatPrompt: chatMarked });
     await store2.updateIndex((index) => {
@@ -11489,7 +12071,7 @@ ${prompt}`, chatPrompt: chatMarked, surface: "terminal" });
     }
     if (choice.kind === "preset") {
       const preset = (await readPresets(orca2)).find((entry) => entry.id === choice.presetId);
-      if (!preset) throw new Error("The preset was not found.");
+      if (!preset) throw new Error(englishPresentation("error.preset"));
       return { team: { ...preset.team, preset: { id: preset.id, name: teamTitle(preset.team) } }, source: { kind: "preset", presetId: preset.id } };
     }
     const checked = checkTeam(choice.team);
@@ -11498,7 +12080,7 @@ ${prompt}`, chatPrompt: chatMarked, surface: "terminal" });
   }
   async function setMode(input) {
     const lead = store2.lead(input.terminalId);
-    if (!lead) return { ok: false, error: "That session is gone." };
+    if (!lead) return { ok: false, error: englishPresentation("error.gone") };
     if (lead.locked) return { ok: false, error: lead.language === "zh" ? `本会话已锁定为${lead.locked === "team" ? "团队" : "委派"}模式。` : `This session is locked to ${lead.locked} mode.` };
     const { team } = await teamOfLead(orca2, lead);
     const next = input.mode === team.mode ? null : input.mode;
@@ -11510,14 +12092,18 @@ ${prompt}`, chatPrompt: chatMarked, surface: "terminal" });
     const lead = store2.lead(input.terminalId);
     if (!lead?.brief) return { ok: false, notified: false };
     await store2.setPendingBrief(input.terminalId, { ...lead.brief, confirmedBy: "panel" });
-    const text2 = lead.language === "zh" ? `${PLUGIN_MESSAGE_PREFIX} 用户在「智能体团队」面板里确认了需求简报和任务计划。现在运行 agent-team kickoff，userConfirmation 填 "confirmed in panel"。` : `${PLUGIN_MESSAGE_PREFIX} The user confirmed the brief and task plan in the Ensemble panel. Run agent-team kickoff now, with userConfirmation "confirmed in panel".`;
-    const notified = await adapter.send(input.terminalId, text2);
+    const messages = {
+      en: 'The user confirmed the brief and task plan in the Ensemble panel. Run agent-team kickoff now, with userConfirmation "confirmed in panel".',
+      zh: '用户在「智能体团队」面板里确认了需求简报和任务计划。现在运行 agent-team kickoff，userConfirmation 填 "confirmed in panel"。',
+      ru: 'Пользователь подтвердил бриф и план задач на панели Ensemble. Выполни agent-team kickoff со значением "confirmed in panel" в поле userConfirmation.'
+    };
+    const notified = await adapter.send(input.terminalId, `${PLUGIN_MESSAGE_PREFIX} ${messages[lead.language] ?? messages.en}`);
     return { ok: true, notified };
   }
   async function openReport(input) {
     const run = store2.get(input.runId);
     const lead = run ? store2.lead(run.leadAgentId) : void 0;
-    if (!run || !lead) return { ok: false, error: "The run was not found." };
+    if (!run || !lead) return { ok: false, error: englishPresentation("error.noRun") };
     const file = await runReportFile(lead, run.id);
     const workspaces = await adapter.listWorkspaces().catch(() => []);
     const ids = [...new Set([workspaces.find((row) => row.path === lead.path)?.id, lead.workspaceId].filter((id) => !!id))];
@@ -11528,12 +12114,12 @@ ${prompt}`, chatPrompt: chatMarked, surface: "terminal" });
       } catch {
       }
     }
-    return { ok: false, error: "Orca could not open the run report." };
+    return { ok: false, error: englishPresentation("error.openReport") };
   }
   async function openFileAt(root, file) {
     const workspaces = await adapter.listWorkspaces().catch(() => []);
     const row = workspaces.find((entry) => entry.path === root);
-    if (!row) return { ok: false, error: "That checkout is not a workspace in Orca." };
+    if (!row) return { ok: false, error: englishPresentation("error.checkout") };
     try {
       await adapter.openFile(row.id, file);
       return { ok: true };
@@ -11689,7 +12275,7 @@ var CLIENT_HELP = `${CLIENT_BIN}: run tasks with an Ensemble agent team in Orca,
                                   too when no team file has it. Default: the project's only team, else the
                                   "Default team" setting
       --mode auto|team|delegation|none   this session's mode (default: the team's)
-      --language zh|en            the agents' language (default: the team's, else Orca's)
+      --language zh|en|ru            the agents' language (default: the team's, else Orca's)
       --worktree <name>           run in a new worktree of the project instead of <path> itself
       --wait [seconds]            then wait as \`wait\` does
   ${CLIENT_BIN} sessions                         Team sessions and their state
@@ -11885,7 +12471,7 @@ async function handleClient(request, deps) {
       const mode = text(flags.mode);
       if (mode && !isTeamMode(mode)) return fail2(`--mode takes ${TEAM_MODES.join(", ")}.`);
       const language = text(flags.language);
-      if (language && !isPromptLanguage(language)) return fail2("--language takes zh or en.");
+      if (language && !isPromptLanguage(language)) return fail2("--language takes zh, en or ru.");
       const presetWanted = text(flags.preset);
       if (flags.preset !== void 0 && !presetWanted) return fail2("--preset takes a preset's name or id (`orca-ensemble presets` lists them).");
       if (presetWanted && flags.team !== void 0) return fail2("Give --team or --preset, not both.");
@@ -12090,7 +12676,7 @@ async function nativeLead(deps, input) {
     note = input.directive.name ? `No team or preset named "${input.directive.name}" was found; the lead works with one candidate, ${input.agent}.` : "No team was chosen (this project has no single team file and no default team); the lead works with one candidate.";
   }
   const override = input.directive.mode && input.directive.mode !== team.mode ? input.directive.mode : null;
-  const language = team.language ?? (settings.language === "zh" || settings.language === "en" ? settings.language : languageFromLocale(deps.locale()));
+  const language = team.language ?? (settings.language === "auto" ? languageFromLocale(deps.locale()) : settings.language);
   const parts = workspaceParts(input.workspaceId);
   const session = {
     terminalId: input.terminalId,
@@ -12177,12 +12763,12 @@ ${prompt}` : prompt;
   }
   return { ...event, env, command: next.map((token, index) => token.source ?? (index === 0 && /^[A-Za-z0-9._/-]+$/.test(token.value) ? token.value : shellQuote(token.value))).join(" ") };
 }
-async function onAgentPrompt(deps, event, lookup) {
+async function onAgentPrompt(deps, event, lookup2) {
   if (deps.store.lead(event.terminalId) || deps.store.member(event.terminalId)) return null;
   const settings = await deps.settings();
   const directive = settings.directive ? parseDirective(event.prompt) : null;
   if (!directive) return null;
-  const place = await lookup(event.terminalId);
+  const place = await lookup2(event.terminalId);
   if (!place || (deps.platform ?? process.platform) === "win32" && isWslPath(place.path)) return null;
   const made = await nativeLead(deps, { terminalId: event.terminalId, workspaceId: place.workspaceId, path: place.path, agent: event.agent ?? "claude", directive });
   if (!made) return null;
@@ -12354,16 +12940,33 @@ async function activate(orca2) {
   await store2.load();
   initCollaboration(adapter, store2, (lead) => teamOfLead(orca2, lead), join10(pluginRoot, "bin", "agent-team"));
   const problems = [];
-  if (!adapter.cliPath) problems.push("The orca CLI was not found (it is neither beside Orca nor named by ORCA_CLI_COMMAND, ORCA_CLI_BIN_DIR or PATH), so members can't be started or messaged in the background.");
+  if (!adapter.cliPath) problems.push(englishPresentation("error.noCli"));
+  const preferences = ensembleSettings(orca2.host, () => locale);
+  const interfaceLanguage = async () => resolveInterfaceLanguage((await preferences.read()).interfaceLanguage, locale);
   const settings = async () => {
-    const read = (await orca2.host.call("settings.get", {}).catch(() => ({ settings: {} }))).settings;
-    const language = read.language === "zh" || read.language === "en" ? read.language : "auto";
-    return { language, directive: read.nativeDirective !== false, defaultTeam: typeof read.defaultTeam === "string" ? read.defaultTeam : "" };
+    const { language, directive, defaultTeam } = await preferences.read();
+    return { language, directive, defaultTeam };
   };
-  const api = createApi({ adapter, store: store2, settings, locale: () => locale, problems: () => problems });
-  for (const [name2, handler] of Object.entries(api)) {
+  const api = createApi({ adapter, store: store2, settings, locale: () => locale, problems: () => problems, interfaceLanguage });
+  const panelApi = {
+    ...api,
+    languageSettings: preferences.languages,
+    setInterfaceLanguage: async ({ value }) => {
+      await preferences.setInterfaceLanguage(value);
+      void updateStatusBar();
+      try {
+        orca2.panels.post("interfaceLanguage.changed", {});
+      } catch {
+      }
+      return preferences.languages();
+    }
+  };
+  for (const [name2, handler] of Object.entries(panelApi)) {
     orca2.panels.handle(`api.${name2}`, async (input) => {
-      if (input && typeof input.locale === "string") locale = input.locale;
+      if (typeof input?.locale === "string" && locale !== input.locale) {
+        locale = input.locale;
+        void updateStatusBar();
+      }
       return toJson(await handler(input ?? {}));
     });
   }
@@ -12383,16 +12986,28 @@ async function activate(orca2) {
       void updateStatusBar();
     }, 400);
   };
+  let statusRevision = 0;
+  let previousStatus = "";
   async function updateStatusBar() {
+    const revision = ++statusRevision;
+    const language = await interfaceLanguage();
+    if (revision !== statusRevision) return;
     const active = store2.activeRuns();
     const working = active.reduce((sum, run) => sum + run.members.filter((member) => member.state === "working").length, 0);
     const attention = active.some((run) => run.members.some((member) => member.state === "attention"));
     const briefs = store2.leads().filter((lead) => lead.brief && !lead.endedAt).length;
-    const zh = locale.toLowerCase().startsWith("zh");
-    const text2 = active.length ? zh ? `团队 ${active.length} · ${working} 工作中${briefs ? ` · ${briefs} 待确认` : ""}` : `Teams ${active.length} · ${working} working${briefs ? ` · ${briefs} to confirm` : ""}` : briefs ? zh ? `团队 · ${briefs} 待确认` : `Teams · ${briefs} to confirm` : zh ? "团队" : "Teams";
-    await orca2.host.call("statusBar.update", { id: "teams", text: text2, icon: "bot", tone: attention ? "warning" : briefs ? "accent" : working ? "success" : "neutral", tooltip: zh ? "智能体团队：打开面板" : "Ensemble: open the panel", visible: true }).catch(() => void 0);
+    const text2 = statusText(language, active.length, working, briefs);
+    const tone = attention ? "warning" : briefs ? "accent" : working ? "success" : "neutral";
+    const tooltip = presentation(language)("status.tooltip");
+    const status = JSON.stringify([text2, tone, tooltip]);
+    if (previousStatus === status) return;
+    await orca2.host.call("statusBar.update", { id: "teams", text: text2, icon: "bot", tone, tooltip, visible: true }).then(() => {
+      if (statusRevision === revision) previousStatus = status;
+    }, () => void 0);
   }
   void updateStatusBar();
+  const statusPoll = setInterval(() => void updateStatusBar(), 5e3);
+  statusPoll.unref?.();
   orca2.events.on("agent.status.changed", (payload) => {
     const terminalId = OrcaAdapter.handleOf(payload) ?? void 0;
     if (process.env.AGENT_TEAM_DEBUG || debugStatus) {
@@ -12435,22 +13050,23 @@ async function activate(orca2) {
   });
   orca2.commands.register("ensemble.openLatestReport", async () => {
     const run = store2.allRuns().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
-    if (!run) return locale.startsWith("zh") ? "还没有团队运行。" : "No team run yet.";
+    const language = await interfaceLanguage();
+    if (!run) return presentation(language)("command.noRun");
     const result = await api.openReport({ runId: run.id });
-    return result.ok ? void 0 : result.error;
+    return result.ok || !result.error ? void 0 : presentError(result.error, language);
   });
   orca2.commands.register("ensemble.installCommand", async () => {
-    const zh = locale.startsWith("zh");
+    const local = presentation(await interfaceLanguage());
     try {
       const path = installClientCommand(homedir5());
-      return zh ? `已安装 ${path}。其他 agent 或终端可以运行 \`${CLIENT_BIN} help\` 来驱动团队（需要 ~/.local/bin 在 PATH 上，否则用完整路径）。` : `Installed ${path}. Other agents and shells can run \`${CLIENT_BIN} help\` to drive teams (with ~/.local/bin on the PATH, or by its full path).`;
+      return local("command.installed", { path });
     } catch (error2) {
-      return zh ? `安装失败：${String(error2)}` : `Could not install the command: ${String(error2)}`;
+      return local("command.installFailed", { error: String(error2) });
     }
   });
   orca2.commands.register("ensemble.startHere", async () => {
     await orca2.host.call("commands.run", { action: "sidebar.right.toggle" }).catch(() => void 0);
-    return locale.startsWith("zh") ? "在右侧「智能体团队」面板里选择团队并开始。也可以在新 agent 的第一条消息开头写 @team。" : "Pick a team in the Ensemble panel on the right and start. You can also begin a new agent's first prompt with @team.";
+    return presentation(await interfaceLanguage())("command.startHere");
   });
   const serve = (request, caller) => {
     if (request.client) return handleClient(request, { api, lastReply: lastMessage, send: (id, text2) => adapter.send(id, text2), state: (id) => adapter.stateOf(id), workspaces: () => adapter.listWorkspaces() });
@@ -12481,6 +13097,7 @@ async function activate(orca2) {
   deactivateHandlers.push(() => {
     stopSweep();
     clearInterval(liveness);
+    clearInterval(statusPoll);
     server.close();
     for (const bridge of bridges) bridge.close();
     removeCurrent(homedir5(), process.pid);

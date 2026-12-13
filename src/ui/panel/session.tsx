@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { TEAM_MODES, type TeamMode } from "../../shared/modes";
 import { runtimeLabel } from "../../shared/team";
 import type { AppState, LeadView } from "../../shared/views";
-import { t } from "../i18n";
+import { t, uiError } from "../i18n";
 import { AgentAvatar, Badge, Button, Dot, Empty, Icon, Segmented, stateTone, useNow } from "../kit";
 import { call } from "../orca";
 import { ComponentDetail, RunOverview, type ComponentPage } from "../run";
@@ -69,7 +69,7 @@ function SessionCard({ lead, refresh }: { lead: LeadView; refresh(): void }) {
           options={TEAM_MODES.map((mode) => ({ value: mode, label: t(`mode.${mode}`), title: t(`mode.${mode}Hint`) }))}
         />
         <span className="tiny muted">{lockedMode ? t("app.modeLocked", { mode: lockedMode }) : t(`mode.${lead.effective}Hint`)}</span>
-        {error ? <span className="tiny bad">{t("app.modeSwitchFailed", { error })}</span> : null}
+        {error ? <span className="tiny bad">{t("app.modeSwitchFailed", { error: uiError(error) })}</span> : null}
       </div>
     </div>
   );

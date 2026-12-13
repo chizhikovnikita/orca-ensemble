@@ -938,6 +938,24 @@ const WORDS = {
     shortened: (readOne: string) => `（以上结果和计划有删节。读取单个任务全文：${readOne}。）`,
     detail: { role: "角色", owner: "负责人", after: "依赖", addedBy: "创建者", updated: "更新于", detail: "说明", result: "结果", plan: "计划", leadSaid: "协调器", sentBack: "被打回", waiting: "等待中" },
   },
+  ru: {
+    taskState: { todo: "к выполнению", doing: "в работе", done: "готово", dropped: "отменено" } as Record<TaskState, string>,
+    waitsFor: "ожидает", anyone: "любая роль", result: "результат", plan: "план", planStatus: { pending: "на согласовании", approved: "согласован", rejected: "возвращён" } as Record<TaskPlan["status"], string>,
+    lead: "координатор", sentBack: "возвращено на доработку", files: "файлы", noTasks: "На доске пока нет задач.", tasks: "Задачи",
+    round: "раунд", empty: "На доске пока нет сообщений.", noNew: (seq: number) => `После #${seq} нет новых сообщений.`,
+    more: (seq: number) => `… после #${seq} есть ещё сообщения. Продолжи чтение с since ${seq}.`,
+    inbox: (count: number) => `📬 Новые сообщения для тебя (${count}):`,
+    requirements: "Требования", acceptance: "Критерии приёмки", constraints: "Ограничения", outOfScope: "Вне рамок задачи",
+    memberState: { working: "работает", done: "закончил", attention: "требуется внимание", failed: "ошибка" } as Record<MemberState, string>,
+    runState: { closed: "закрыт", finished: "завершён", progress: "в работе" },
+    run: (id: string, mode: string, pattern: string, title: string) => `Запуск ${id} (${mode}, ${pattern}) «${title}»`,
+    roundOf: (round: number, rounds: number) => `раунд ${round} из ${rounds}`, batch: (round: number) => `пакет ${round}`,
+    task: "задача", claims: "Занятые файлы", noMembers: "исполнителей пока нет", board: (count: number, unread: number) => `Доска: сообщений ${count}, непрочитанных ${unread}.`,
+    mode: { team: "команда", delegation: "делегирование" } as Record<CollabMode, string>,
+    colon: ": ", comma: ", ", paren: (text: string) => ` (${text})`,
+    shortened: (readOne: string) => `(Планы и результаты сокращены. Чтобы прочитать задачу целиком: ${readOne}.)`,
+    detail: { role: "Роль", owner: "Исполнитель", after: "Зависимости", addedBy: "Автор", updated: "Обновлено", detail: "Описание", result: "Результат", plan: "План", leadSaid: "Координатор", sentBack: "Возвращено", waiting: "ожидает" },
+  },
 };
 
 /** How much of a task's result, plan and feedback its board line shows; taskDetail shows all of it. */
@@ -995,7 +1013,7 @@ export function postLine(post: BoardPost, lang: PromptLanguage = "en"): string {
   const w = WORDS[lang];
   const to = post.to.length ? ` → ${post.to.join(", ")}` : "";
   const files = post.files.length ? `\n  ${w.files}${w.colon}${post.files.join(", ")}` : "";
-  const round = lang === "zh" ? `[第 ${post.round} 轮]` : `[round ${post.round}]`;
+  const round = lang === "zh" ? `[第 ${post.round} 轮]` : `[${w.round} ${post.round}]`;
   return `#${post.seq} ${round} ${post.author} · ${post.kind}${to}\n${post.text.split("\n").map((line) => `  ${line}`).join("\n")}${files}`;
 }
 

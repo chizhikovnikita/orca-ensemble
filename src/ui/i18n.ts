@@ -1,21 +1,91 @@
-// `t("flow.title")`, `t("session.round", { round: 1, rounds: 2 })`; Chinese when Orca runs in Chinese.
-import { isZh } from "./orca";
+import { useLayoutEffect, useSyncExternalStore } from "react";
+import { FORMAT_LOCALES, resolveInterfaceLanguage, translator, type InterfaceLanguage, type MessageKey } from "../shared/locale";
+import { languageFromLocale } from "../shared/modes";
+import { presentError } from "../shared/presentation";
+import type { LanguageSettings } from "../worker/settings";
+import { call } from "./orca";
 import { STRINGS } from "./strings";
+import { RU } from "./strings-ru";
 
-type Tree = typeof STRINGS.en;
-type Paths<T, P extends string = ""> = { [K in keyof T & string]: T[K] extends string ? `${P}${K}` : Paths<T[K], `${P}${K}.`> }[keyof T & string];
-/** A key such as "flow.event.post"; plural keys are named without their _one/_other suffix. */
-export type Key = Paths<Tree> | (Paths<Tree> extends infer K ? (K extends `${infer B}_one` | `${infer B}_other` ? B : never) : never);
+const catalogues = { ...STRINGS, ru: RU };
+const hostLocale = () => globalThis.window?.orca?.locale || globalThis.navigator?.language;
+let settings: LanguageSettings = { interfaceLanguage: "ru", agentLanguage: languageFromLocale(hostLocale()) };
+let revision = 0;
+const listeners = new Set<() => void>();
+let stop: (() => void) | undefined;
 
-function lookup(tree: unknown, path: string): string | undefined {
-  let node = tree as Record<string, unknown> | undefined;
-  for (const part of path.split(".")) node = node && typeof node === "object" ? (node[part] as Record<string, unknown>) : undefined;
-  return typeof node === "string" ? node : undefined;
+export type Key = MessageKey<typeof STRINGS.en>;
+export const uiLanguage = () => resolveInterfaceLanguage(settings.interfaceLanguage, hostLocale());
+export const formatLocale = () => FORMAT_LOCALES[uiLanguage()];
+export const agentLanguage = () => settings.agentLanguage;
+
+const messages = {
+  en: translator(catalogues, "en"),
+  ru: translator(catalogues, "ru"),
+  zh: translator(catalogues, "zh"),
+};
+
+export function t(key: Key, vars?: Readonly<Record<string, string | number>>): string {
+  return messages[uiLanguage()](key, vars);
 }
 
-export function t(key: Key | string, vars: Record<string, string | number> = {}): string {
-  const tree = isZh() ? STRINGS.zh : STRINGS.en;
-  const count = typeof vars.count === "number" ? vars.count : null;
-  const raw = (count !== null ? lookup(tree, `${key}_${count === 1 ? "one" : "other"}`) : undefined) ?? lookup(tree, key) ?? lookup(STRINGS.en, key) ?? key;
-  return raw.replace(/\{\{(\w+)\}\}/g, (_, name: string) => (name in vars ? String(vars[name]) : ""));
+export function uiError(message: string): string {
+  const diagnostic = message.replace(/^Error: /, "");
+  const localized = presentError(diagnostic, uiLanguage());
+  return localized === diagnostic ? message : localized;
+}
+
+function update(next: LanguageSettings) {
+  if (next.interfaceLanguage === settings.interfaceLanguage && next.agentLanguage === settings.agentLanguage) return;
+  settings = next;
+  for (const listener of listeners) listener();
+}
+
+async function refresh() {
+  const request = ++revision;
+  const next = await call("languageSettings").catch(() => undefined);
+  if (next && request === revision) update(next);
+}
+
+export async function saveInterfaceLanguage(value: InterfaceLanguage): Promise<void> {
+  const next = await call("setInterfaceLanguage", { value });
+  revision += 1;
+  update(next);
+  // A different frame may also have saved a setting while this request was in flight.
+  void refresh();
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  if (listeners.size === 1 && globalThis.window?.orca) {
+    const subscription = window.orca.plugin.on("interfaceLanguage.changed", () => void refresh());
+    // Changes made in Orca's own Settings do not emit a plugin event.
+    const poll = setInterval(() => void refresh(), 5000);
+    stop = () => {
+      subscription.dispose();
+      clearInterval(poll);
+      revision += 1;
+    };
+    void refresh();
+  }
+  return () => {
+    listeners.delete(listener);
+    if (!listeners.size) {
+      stop?.();
+      stop = undefined;
+    }
+  };
+}
+
+const snapshot = () => settings;
+
+/** Mount once at the entry point of each frame. Leaves the frame's document and component state intact. */
+export function useInterfaceLanguage(title: Key): InterfaceLanguage {
+  const current = useSyncExternalStore(subscribe, snapshot);
+  const language = uiLanguage();
+  useLayoutEffect(() => {
+    document.documentElement.lang = language;
+    document.title = t(title);
+  }, [language, title]);
+  return current.interfaceLanguage;
 }

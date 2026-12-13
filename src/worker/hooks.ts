@@ -2,7 +2,7 @@
 // real prompt and, for Claude, its standing instructions as an appended system prompt; and a new agent whose first
 // prompt starts with `@team` becomes a team's lead, which is how a native "new session" turns into a team session.
 import { posix, win32 } from "node:path";
-import { isTeamMode, languageFromLocale, PLUGIN_MESSAGE_PREFIX, type TeamMode } from "../shared/modes";
+import { isTeamMode, languageFromLocale, PLUGIN_MESSAGE_PREFIX, type PromptLanguage, type TeamMode } from "../shared/modes";
 import { baseName, ENV, isWslPath } from "../shared/paths";
 import { promptsFor } from "../shared/prompts";
 import { blankTeam, teamTitle, type Team } from "../shared/team";
@@ -81,7 +81,7 @@ export interface HookDeps {
   pluginRoot: string;
   socket: string;
   nodeBin: string;
-  settings(): Promise<{ directive: boolean; defaultTeam: string; language: string }>;
+  settings(): Promise<{ directive: boolean; defaultTeam: string; language: PromptLanguage | "auto" }>;
   locale(): string;
   /** The platform the worker and its agents run on; the worker's own unless a test sets it. */
   platform?: NodeJS.Platform;
@@ -111,7 +111,7 @@ export async function nativeLead(deps: HookDeps, input: { terminalId: string; wo
     note = input.directive.name ? `No team or preset named "${input.directive.name}" was found; the lead works with one candidate, ${input.agent}.` : "No team was chosen (this project has no single team file and no default team); the lead works with one candidate.";
   }
   const override = input.directive.mode && input.directive.mode !== team.mode ? input.directive.mode : null;
-  const language = team.language ?? (settings.language === "zh" || settings.language === "en" ? settings.language : languageFromLocale(deps.locale()));
+  const language = team.language ?? (settings.language === "auto" ? languageFromLocale(deps.locale()) : settings.language);
   const parts = workspaceParts(input.workspaceId);
   const session: LeadSession = {
     terminalId: input.terminalId,

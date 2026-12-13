@@ -7,6 +7,8 @@ import { effectiveMode, isPromptLanguage, isTeamMode, languageFromLocale, PLUGIN
 import { promptsFor } from "../shared/prompts";
 import { plannerPrompt } from "../shared/planner";
 import { teamFileName, TEAMS_DIR, KNOWN_AGENTS } from "../shared/team";
+import { presentation, englishPresentation } from "../shared/presentation";
+import type { UiLanguage } from "../shared/locale";
 import { blankTeam, checkTeam, newPresetId, teamTitle, type Preset, type Team } from "../shared/team";
 import type { AppState, LeadView, PendingBriefView, ProjectView, RunDetail, RunView, StartInput } from "../shared/views";
 import type { OrcaAdapter } from "./adapter";
@@ -28,6 +30,7 @@ export interface ApiDeps {
   store: Store;
   settings(): Promise<AppState["settings"]>;
   locale(): string;
+  interfaceLanguage?(): Promise<UiLanguage>;
   problems(): string[];
   /** The platform the worker and its agents run on; the worker's own unless a test sets it. */
   platform?: NodeJS.Platform;
@@ -252,8 +255,8 @@ export function createApi(deps: ApiDeps) {
 
   async function noteLaunchAdjustment(agent: string, note: LaunchNote): Promise<void> {
     if (!note) return;
-    const lang = languageFromLocale(deps.locale());
-    await adapter.notify("Ensemble", launchNoteText(agent, note, lang)).catch(() => undefined);
+    const lang = await deps.interfaceLanguage?.() ?? languageFromLocale(deps.locale());
+    await adapter.notify("Ensemble", presentation(lang)(note === "chat" ? "launch.chat" : "launch.effort", { agent })).catch(() => undefined);
   }
 
   /** Refuses a workspace in WSL: the plugin leaves its agents' launches alone, so they have no `agent-team`. */
@@ -296,7 +299,7 @@ export function createApi(deps: ApiDeps) {
       return { terminalId: made.terminalId, workspaceId: made.workspaceId, path: made.path };
     }
     const path = input.workspacePath ?? input.projectPath;
-    if (!path) throw new Error("Pick a workspace or a project.");
+    if (!path) throw new Error(englishPresentation("error.noWorkspace"));
     await store.addLaunch({ id: launchId, kind: "lead", prompt, systemPrompt, lead: { ...base, workspaceId: null, path }, createdAt: new Date().toISOString() });
     const { terminalId } = await startLead({ path, team, prompt: marked, chatPrompt: chatMarked });
     await store.updateIndex((index) => {
@@ -330,7 +333,7 @@ export function createApi(deps: ApiDeps) {
     }
     if (choice.kind === "preset") {
       const preset = (await readPresets(orca)).find((entry) => entry.id === choice.presetId);
-      if (!preset) throw new Error("The preset was not found.");
+      if (!preset) throw new Error(englishPresentation("error.preset"));
       return { team: { ...preset.team, preset: { id: preset.id, name: teamTitle(preset.team) } }, source: { kind: "preset", presetId: preset.id } };
     }
     const checked = checkTeam(choice.team);
@@ -340,7 +343,7 @@ export function createApi(deps: ApiDeps) {
 
   async function setMode(input: { terminalId: string; mode: TeamMode }): Promise<{ ok: boolean; error?: string; notified?: boolean }> {
     const lead = store.lead(input.terminalId);
-    if (!lead) return { ok: false, error: "That session is gone." };
+    if (!lead) return { ok: false, error: englishPresentation("error.gone") };
     if (lead.locked) return { ok: false, error: lead.language === "zh" ? `本会话已锁定为${lead.locked === "team" ? "团队" : "委派"}模式。` : `This session is locked to ${lead.locked} mode.` };
     const { team } = await teamOfLead(orca, lead);
     const next = input.mode === team.mode ? null : input.mode;
@@ -353,17 +356,19 @@ export function createApi(deps: ApiDeps) {
     const lead = store.lead(input.terminalId);
     if (!lead?.brief) return { ok: false, notified: false };
     await store.setPendingBrief(input.terminalId, { ...lead.brief, confirmedBy: "panel" });
-    const text = lead.language === "zh"
-      ? `${PLUGIN_MESSAGE_PREFIX} 用户在「智能体团队」面板里确认了需求简报和任务计划。现在运行 agent-team kickoff，userConfirmation 填 "confirmed in panel"。`
-      : `${PLUGIN_MESSAGE_PREFIX} The user confirmed the brief and task plan in the Ensemble panel. Run agent-team kickoff now, with userConfirmation "confirmed in panel".`;
-    const notified = await adapter.send(input.terminalId, text);
+    const messages = {
+      en: 'The user confirmed the brief and task plan in the Ensemble panel. Run agent-team kickoff now, with userConfirmation "confirmed in panel".',
+      zh: '用户在「智能体团队」面板里确认了需求简报和任务计划。现在运行 agent-team kickoff，userConfirmation 填 "confirmed in panel"。',
+      ru: 'Пользователь подтвердил бриф и план задач на панели Ensemble. Выполни agent-team kickoff со значением "confirmed in panel" в поле userConfirmation.',
+    };
+    const notified = await adapter.send(input.terminalId, `${PLUGIN_MESSAGE_PREFIX} ${messages[lead.language] ?? messages.en}`);
     return { ok: true, notified };
   }
 
   async function openReport(input: { runId: string }): Promise<{ ok: boolean; error?: string }> {
     const run = store.get(input.runId);
     const lead = run ? store.lead(run.leadAgentId) : undefined;
-    if (!run || !lead) return { ok: false, error: "The run was not found." };
+    if (!run || !lead) return { ok: false, error: englishPresentation("error.noRun") };
     const file = await runReportFile(lead, run.id);
     const workspaces = await adapter.listWorkspaces().catch(() => []);
     const ids = [...new Set([workspaces.find((row) => row.path === lead.path)?.id, lead.workspaceId].filter((id): id is string => !!id))];
@@ -375,14 +380,14 @@ export function createApi(deps: ApiDeps) {
         // Try the next id form.
       }
     }
-    return { ok: false, error: "Orca could not open the run report." };
+    return { ok: false, error: englishPresentation("error.openReport") };
   }
 
   /** Opens a file of the checkout at `root` in Orca (a team file opens in the team editor). */
   async function openFileAt(root: string, file: string): Promise<{ ok: boolean; error?: string }> {
     const workspaces = await adapter.listWorkspaces().catch(() => []);
     const row = workspaces.find((entry) => entry.path === root);
-    if (!row) return { ok: false, error: "That checkout is not a workspace in Orca." };
+    if (!row) return { ok: false, error: englishPresentation("error.checkout") };
     try {
       await adapter.openFile(row.id, file);
       return { ok: true };

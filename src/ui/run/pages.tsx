@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { componentsOf, flowTotals, type RunComponent, type RunEvent } from "../../shared/flow";
 import type { PendingBriefView, RunDetail } from "../../shared/views";
-import { t } from "../i18n";
+import { formatLocale, t } from "../i18n";
 import { AgentAvatar, Badge, Button, Chip, Empty, Icon, TONE } from "../kit";
 import {
   aboutText, agoText, Bullets, COMPONENT_ICON, componentColor, componentName, durationText, EventRow, Field, History, liveText, LongText, memberTone, partyName, PartyTag, SectionTitle, tint, Usage, type ComponentPage,
@@ -403,7 +403,7 @@ export function BoardPage({ run, now, wide, onFocusAgent }: PageProps) {
                   <span className="r-kind">{kindName(post.kind)}</span>
                   {post.to.length ? <span className="r-post-to ellipsis"><Icon name="send" size={10} /> {post.to.map((to) => partyName(to, run.members)).join(", ")}</span> : null}
                   <span className="grow" />
-                  <span className="r-post-seq" title={new Date(post.at).toLocaleString()}>#{post.seq} · {agoText(post.at, now)}</span>
+                  <span className="r-post-seq" title={new Date(post.at).toLocaleString(formatLocale())}>#{post.seq} · {agoText(post.at, now)}</span>
                 </div>
                 <LongText text={post.text} lines={post.kind === "brief" ? 6 : 12} />
                 {post.files.length ? <FileList files={post.files} /> : null}
@@ -611,7 +611,7 @@ export function SplitPage(props: PageProps) {
               {check === "ok" ? <Badge tone={TONE.done}><Icon name="check" size={11} />{t("flow.split.disjoint")}</Badge> : null}
             </header>
             <div className="r-batch-meta">
-              <span title={new Date(batch.at).toLocaleString()}><Icon name="clock" size={11} /> {agoText(batch.at, now)}</span>
+              <span title={new Date(batch.at).toLocaleString(formatLocale())}><Icon name="clock" size={11} /> {agoText(batch.at, now)}</span>
               <span><Icon name="boxes" size={11} /> {t("flow.split.packets")} {batch.taskIds.length}</span>
               <span>{t("report.doneOf", { done: tasks.filter((task) => task.state === "done").length, total: tasks.length })}</span>
             </div>
