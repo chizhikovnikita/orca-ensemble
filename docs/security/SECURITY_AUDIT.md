@@ -1,6 +1,6 @@
 # Ensemble — отчёт о безопасности
 
-13 декабря 2026 года. Репозиторий [chizhikovnikita/orca-ensemble](https://github.com/chizhikovnikita/orca-ensemble/tree/d2203e8f0ff987c44e4af99d2d3e4a71fa7314e7), версия 0.5.19. Проверен `main` на `d2203e8f0ff987c44e4af99d2d3e4a71fa7314e7`. До правок дерево было чистым. [Оригинал DueGin/orca-ensemble](https://github.com/DueGin/orca-ensemble/tree/d2203e8f0ff987c44e4af99d2d3e4a71fa7314e7) имел тот же SHA, расхождение истории 0/0. Исправления находятся в ветке `audit/hardening`. Исходная ветка main сохранена.
+13 декабря 2026 года. Репозиторий [chizhikovnikita/orca-ensemble](https://github.com/chizhikovnikita/orca-ensemble/tree/d2203e8f0ff987c44e4af99d2d3e4a71fa7314e7), версия 0.5.19. Проверен `main` на `d2203e8f0ff987c44e4af99d2d3e4a71fa7314e7`. До правок дерево было чистым. [Оригинал DueGin/orca-ensemble](https://github.com/DueGin/orca-ensemble/tree/d2203e8f0ff987c44e4af99d2d3e4a71fa7314e7) имел тот же SHA, расхождение истории 0/0. Исправления и отчёты включены в `main`. Временная ветка аудита удалена после слияния. Для получения проверенной ревизии с GitHub или из архива см. [инструкцию по установке](SECURE_INSTALLATION.md).
 
 **Решение о допуске** — только проверка в изоляции. Исходные файлы после исправлений привязаны к [SHA256SUMS](SHA256SUMS). Для рабочего компьютера остаётся обязательной проверка поведения в [тестовом профиле](SECURE_INSTALLATION.md).
 
