@@ -102,7 +102,9 @@ describe.skipIf(process.platform === "win32")("serving an earlier version's sock
       socket.on("error", reject);
       socket.write("ping\n");
     });
-  const answering = (text: string) => createServer((socket) => socket.end(text));
+  const answering = (text: string) => createServer((socket) => {
+    socket.once("data", () => socket.end(text));
+  });
   const listening = (server: Server) => new Promise<void>((resolve) => (server.listening ? resolve() : server.once("listening", () => resolve())));
 
   it("waits while the earlier worker still serves it, then takes it", async () => {
