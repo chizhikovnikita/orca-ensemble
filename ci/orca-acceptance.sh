@@ -162,15 +162,18 @@ for i in "${!versions[@]}"; do
   printf 'Validated and loaded reviewed revision of %s.\n' "$key"
 done
 
-for folder in "$profiles" "$progress"; do
-  cli plugin test "$folder" >"$state/$(basename "$folder")-sdk-tests.json"
-  cli plugin check "$folder" >"$state/$(basename "$folder")-sdk-check.json"
-  printf 'Orca SDK tests and component check passed for %s.\n' "$(basename "$folder")"
-done
+request "$usage" usage.refresh --data '{"range":"7d","providers":["pi"]}' |
+  jq -e '.ok and .result.result.totals.input == 17 and
+    .result.result.totals.output == 5 and .result.result.totals.sessions == 1' >/dev/null
+printf 'Usage Insights collected exact Pi token totals through the desktop worker.\n'
 
 for i in "${!versions[@]}"; do
-  cli plugin shot "${keys[$i]}" --panel "${panels[$i]}" --out "$state/${keys[$i]}.png" |
-    jq -e '.ok and .result.settled and ((.result.errors // []) | length == 0)' >/dev/null
+  response="$state/${keys[$i]}-shot.json"
+  if ! cli plugin shot "${keys[$i]}" --panel "${panels[$i]}" --out "$state/${keys[$i]}.png" >"$response" ||
+    ! jq -e '.ok and .result.settled and ((.result.errors // []) | length == 0)' "$response" >/dev/null; then
+    jq '{ok,error,settled:.result.settled}' "$response" >&2
+    exit 1
+  fi
   printf 'Rendered %s in the packaged desktop.\n' "${keys[$i]}"
 done
 
@@ -239,11 +242,6 @@ request "$progress" progress.snapshot --data '{}' |
     any(.result.result.live[].workstreams[]; .tasksDone == 1 and .tasksTotal == 2)' >/dev/null
 printf 'Agent Progress read a synthetic Superpowers-format ledger and persisted English.\n'
 
-request "$usage" usage.refresh --data '{"range":"7d","providers":["pi"]}' |
-  jq -e '.ok and .result.result.totals.input == 17 and
-    .result.result.totals.output == 5 and .result.result.totals.sessions == 1' >/dev/null
-printf 'Usage Insights collected exact Pi token totals through the desktop worker.\n'
-
 lead=$(cli terminal create --worktree "path:$repo" --title 'Acceptance coordinator' |
   jq -er '.result.terminal.handle')
 member=$(cli terminal create --worktree "path:$repo" --title 'Acceptance recipient' |
@@ -263,4 +261,29 @@ request "$orchestra" orchestra.call --data "$task_query" |
       .id == $task and .title == "Acceptance lifecycle" and .status == "dispatched")' >/dev/null
 printf 'Orchestra read the same native Orca Run/Task after a real terminal dispatch.\n'
 
-printf 'All scripted desktop checks passed. Real provider traffic, HTML visual language, SSH and swarm handoffs require separate coverage.\n'
+printf 'Scripted desktop checks passed. Real provider traffic, HTML visual language, SSH and swarm handoffs require separate coverage.\n'
+
+sdk_status=0
+for folder in "$profiles" "$progress"; do
+  name=$(basename "$folder")
+  if cli plugin types "$folder" >"$state/$name-sdk-types.json" &&
+    node "$root/typescript/bin/tsc" --noEmit -p "$folder/tsconfig.json"; then
+    printf 'TypeScript passed against the packaged Orca SDK for %s.\n' "$name"
+  else
+    sdk_status=1
+    printf 'TypeScript failed for %s.\n' "$name" >&2
+  fi
+  if cli plugin test "$folder" >"$state/$name-sdk-tests.json"; then
+    printf 'Orca SDK tests passed for %s.\n' "$name"
+  else
+    sdk_status=1
+    printf 'Orca SDK tests failed for %s.\n' "$name" >&2
+  fi
+  if cli plugin check "$folder" >"$state/$name-sdk-check.json"; then
+    printf 'Orca SDK component check passed for %s.\n' "$name"
+  else
+    sdk_status=1
+    jq '{ok,error}' "$state/$name-sdk-check.json" >&2
+  fi
+done
+exit "$sdk_status"

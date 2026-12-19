@@ -13,10 +13,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     env:
-      ENSEMBLE_SHA: "b365ab389827db45f688b701502cb5e0283c07d0"
+      ENSEMBLE_SHA: "dc1ad11aea0ee16fddabe6a2754417176e195628"
       USAGE_SHA: "948ddeea22d5a618c5a6dfc66b26e238c7173b0f"
       ORCHESTRA_SHA: "2a26cf8797d474c21be88ccb4347b943f9c41ee8"
-      PROFILES_SHA: "8f9af7125a8bea818499783de0ec426fcf528c37"
+      PROFILES_SHA: "1f7f97a1fe2a1984b8c4944f66e18cbcea5e30ad"
       PROGRESS_SHA: "56862841593d406b850530970da3e89f0af799fd"
       SUPERPOWERS_SHA: "abc1e013586fd6e6c14255b8083c9bb24535d263"
     steps:
@@ -72,6 +72,17 @@ jobs:
           archive_commit orca-plugin-agent-profiles "$PROFILES_SHA"
           archive_commit orca-plugin-agent-progress-sp "$PROGRESS_SHA"
           archive_commit superpowers "$SUPERPOWERS_SHA"
+
+          lock=$(tar -xOf "$RUNNER_TEMP/orca-ensemble.tar" package-lock.json)
+          ts_version=$(jq -er '.packages["node_modules/typescript"].version | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' <<<"$lock")
+          ts_integrity=$(jq -er '.packages["node_modules/typescript"].integrity | select(startswith("sha512-"))' <<<"$lock")
+          ts_dir=$(mktemp -d "$RUNNER_TEMP/orca-typescript.XXXXXXXX")
+          npm pack "typescript@$ts_version" --ignore-scripts --silent --pack-destination "$ts_dir" \
+            --registry=https://registry.npmjs.org
+          ts_archive="$ts_dir/typescript-$ts_version.tgz"
+          test "sha512-$(openssl dgst -sha512 -binary "$ts_archive" | base64 -w0)" = "$ts_integrity"
+          tar -xzf "$ts_archive" -C "$ts_dir"
+          sudo cp -R "$ts_dir/package" "$root/typescript"
       - name: Run desktop and fixtures with outbound networking disabled
         shell: bash
         run: |
@@ -112,7 +123,7 @@ jobs:
           echo "c18ba6d87993d3d164cb5e8948f32b2c06ee854487e06cd8d86781342fb3e5bb4634367034711e86802baa9c37bea906ce1929ad08d70884c97d801df13389a6  $tool/pnpm-12.14.0.tgz" |
             sha512sum --check
           tar -xzf "$tool/pnpm-12.14.0.tgz" -C "$tool"
-          ln -s "$tool/package/bin/pnpm.cjs" "$tool/bin/pnpm"
+          ln -s "$tool/package/pnpm" "$tool/bin/pnpm"
           export PATH="$tool/bin:$PATH"
           test "$(pnpm --version)" = 12.14.0
           cd "$orchestra"
