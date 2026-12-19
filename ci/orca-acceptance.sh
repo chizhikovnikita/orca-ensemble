@@ -92,7 +92,7 @@ case "${1:-}" in
 esac
 printf '%s\n' "$@" >"$HOME/claude-fixture-args"
 printf '%s\n' "${ANTHROPIC_BASE_URL:-}" >"$HOME/claude-fixture-route"
-command -v agent-team >"$HOME/claude-fixture-team"
+command -v agent-team >"$HOME/claude-fixture-team" || :
 printf 'ready\n' >"$HOME/claude-fixture-ready"
 while IFS= read -r line; do :; done
 STUB
@@ -141,6 +141,26 @@ printf 'Packaged Orca 1.4.315 is reachable in the offline test profile.\n'
 
 cli repo add --path "$repo" | jq -e '.ok' >/dev/null
 cli worktree activate --worktree "path:$repo" | jq -e '.ok' >/dev/null
+
+wait_for_fixture() {
+  local deadline=$((SECONDS + 12))
+  while [[ ! -s "$HOME/claude-fixture-ready" ]] && (( SECONDS < deadline )); do sleep 0.3; done
+  test -s "$HOME/claude-fixture-ready"
+}
+permission_args() {
+  awk '
+    previous == "--permission-mode" { print previous, $0 }
+    /^--permission-mode=/ || /^--(allow-)?dangerously-skip-permissions$/ { print }
+    { previous = $0 }
+  ' "$1"
+}
+cli agent launch --agent claude --surface terminal --worktree "path:$repo" | jq -e '.ok' >/dev/null
+wait_for_fixture
+permission_args "$HOME/claude-fixture-args" >"$state/control-permissions"
+mv "$HOME/claude-fixture-args" "$state/control-args"
+mv "$HOME/claude-fixture-ready" "$state/control-ready"
+printf 'Recorded the permission flags of a native launch in the same Orca profile.\n'
+
 cli plugin system on | jq -e '.ok' >/dev/null
 for i in "${!versions[@]}"; do
   folder="$plugins/${versions[$i]}"
@@ -217,18 +237,26 @@ confirmation=$(jq -nc --arg baseUrl "$fixture_route" --arg workspaceId "$workspa
 ')
 request "$profiles" profile.launch --panel agents --data "$confirmation" |
   jq -e '.ok and .result.result.ok' >/dev/null
-deadline=$((SECONDS + 12))
-while [[ ! -s "$HOME/claude-fixture-ready" ]] && (( SECONDS < deadline )); do sleep 0.3; done
-test -s "$HOME/claude-fixture-ready"
+wait_for_fixture
 test "$(cat "$HOME/claude-fixture-route")" = "$fixture_route"
 test "$(basename "$(cat "$HOME/claude-fixture-team")")" = agent-team
-awk -v model="$fixture_model" '
-  previous == "--model" { count++; matched = $0 == model }
-  $0 == "--dangerously-skip-permissions" { elevated = 1 }
+profile_status=0
+if ! awk -v model="$fixture_model" '
+  previous == "--model" { count++; matched = ($0 == model) }
+  /^--model=/ { count++; matched = (substr($0, 9) == model) }
   { previous = $0 }
-  END { exit !(count == 1 && matched && !elevated) }
-' "$HOME/claude-fixture-args"
-printf 'An approved Profile launch reached only the selected model and loopback route, with the Ensemble shim present.\n'
+  END {
+    if (count != 1 || !matched) {
+      print "Expected one model selection, found " count + 0 ", matched: " matched + 0 > "/dev/stderr"
+      exit 1
+    }
+  }
+' "$HOME/claude-fixture-args"; then profile_status=1; fi
+permission_args "$HOME/claude-fixture-args" >"$state/profile-permissions"
+if ! diff -u "$state/control-permissions" "$state/profile-permissions"; then profile_status=1; fi
+if (( profile_status == 0 )); then
+  printf 'The confirmed Profile launch used the requested model and loopback route, preserved Orca permissions, and included the Ensemble shim.\n'
+fi
 
 request "$progress" progress.getInterfaceLanguage --data '{}' |
   jq -e '.ok and .result.result.language == "ru"' >/dev/null
@@ -263,7 +291,7 @@ printf 'Orchestra read the same native Orca Run/Task after a real terminal dispa
 
 printf 'Scripted desktop checks passed. Real provider traffic, HTML visual language, SSH and swarm handoffs require separate coverage.\n'
 
-sdk_status=0
+sdk_status=$profile_status
 for folder in "$profiles" "$progress"; do
   name=$(basename "$folder")
   if cli plugin types "$folder" >"$state/$name-sdk-types.json" &&
