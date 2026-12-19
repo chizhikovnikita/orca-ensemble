@@ -282,16 +282,23 @@ task=$(cli orchestration task-create --spec 'Report the synthetic fixture as com
 cli orchestration dispatch --task "$task" --to "$member" --from "$lead" --run "$run" --full |
   jq -e '.ok' >/dev/null
 task_query=$(jq -nc --arg runId "$run" \
-  '{method:"orchestration.taskList", params:{runId:$runId}}')
-request "$orchestra" orchestra.call --data "$task_query" |
-  jq -e --arg task "$task" '.ok and .result.result.ok and
-    any(.result.result.result | .. | objects;
-      .id == $task and .title == "Acceptance lifecycle" and .status == "dispatched")' >/dev/null
-printf 'Orchestra read the same native Orca Run/Task after a real terminal dispatch.\n'
+  '{method:"orchestration.taskList", params:{run:$runId}}')
+orchestra_status=0
+response="$state/orchestra-task-list.json"
+if request "$orchestra" orchestra.call --data "$task_query" >"$response" &&
+  jq -e --arg task "$task" --arg run "$run" '.ok and .result.result.ok and
+    any(.result.result.result.tasks[]; .id == $task and .run_id == $run and
+      .task_title == "Acceptance lifecycle" and .status == "dispatched" and (.dispatch_id | type == "string"))' "$response" >/dev/null; then
+  printf 'Orchestra read the same native Orca Run/Task after a real terminal dispatch.\n'
+else
+  orchestra_status=1
+  jq --arg task "$task" '{ok,error,rpcError:.result.result.error,
+    task:[.result.result.result.tasks[]? | select(.id == $task) | {id,run_id,task_title,status,dispatch_id}]}' "$response" >&2
+fi
 
-printf 'Scripted desktop checks passed. Real provider traffic, HTML visual language, SSH and swarm handoffs require separate coverage.\n'
+printf 'Finished scripted desktop checks. Real provider traffic, HTML visual language, SSH and swarm handoffs require separate coverage.\n'
 
-sdk_status=$profile_status
+sdk_status=$((profile_status | orchestra_status))
 for folder in "$profiles" "$progress"; do
   name=$(basename "$folder")
   if cli plugin types "$folder" >"$state/$name-sdk-types.json" &&
