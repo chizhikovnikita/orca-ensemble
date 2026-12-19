@@ -20,6 +20,7 @@ export interface SessionRole {
   agent: string;
   model?: string;
   effort?: string;
+  openCodeAgent?: string;
   folders: string[];
   instructions: string;
   createdAt: string;
@@ -39,10 +40,12 @@ export interface LeadSession {
   mode: TeamMode | null;
   locked: CollabMode | null;
   roles: SessionRole[];
-  brief: (PendingBrief & { confirmedBy?: "panel"; transcript?: string[]; chat?: string[] }) | null;
+  /** `confirmedBy`: the user pressed Confirm in the panel, or the team auto-approves briefs. */
+  brief: (PendingBrief & { confirmedBy?: "panel" | "auto"; transcript?: string[]; chat?: string[] }) | null;
   agentSessionId: string | null;
   createdAt: string;
   endedAt: string | null;
+  endReason?: "user" | "gone";
 }
 
 /** A member: the terminal it runs in and the lead it works for. */
@@ -54,6 +57,7 @@ export interface MemberSession {
   agent: string;
   model?: string;
   effort?: string;
+  openCodeAgent?: string;
   /** Chat or terminal; records from before this field run in terminals. */
   surface?: Surface;
   /** Its worker in Orca's orchestration: the dispatch Orca supervises, and the team run's Orca Run. */
@@ -106,6 +110,25 @@ async function writeAtomic(file: string, text: string): Promise<void> {
   const temp = `${file}.${process.pid}.${Date.now()}.tmp`;
   await writeFile(temp, text);
   await rename(temp, file);
+}
+
+/**
+ * Drops launches no hook took. Orca runs the launch hook while `orca agent launch` is under way (two minutes at most), so
+ * a member's launch left after 15 minutes never reached it (Orca refused it, or the hook was skipped); a lead's or a
+ * planner's can wait for a new workspace's setup, and keeps a day. Each holds whole prompts, and the index is rewritten
+ * on every change: kept for a day, they grew it to hundreds of MB (#35).
+ */
+export const MEMBER_LAUNCH_TTL_MS = 15 * 60_000;
+const LAUNCH_TTL_MS = 24 * 3600_000;
+function isLaunchExpired(launch: PendingLaunch, at = Date.now()): boolean {
+  const age = at - Date.parse(launch.createdAt);
+  return !(age < (launch.kind === "member" ? MEMBER_LAUNCH_TTL_MS : LAUNCH_TTL_MS));
+}
+
+function dropStaleLaunches(index: Index, at = Date.now()): void {
+  for (const [id, entry] of Object.entries(index.launches)) {
+    if (isLaunchExpired(entry, at)) delete index.launches[id];
+  }
 }
 
 export class Store {
@@ -238,13 +261,20 @@ export class Store {
   }
 
   launch(id: string): PendingLaunch | undefined {
-    return this.index.launches[id];
+    const entry = this.index.launches[id];
+    if (!entry) return undefined;
+    if (isLaunchExpired(entry)) {
+      void this.dropLaunch(id).catch((error) => console.error("[ensemble] could not remove expired launch", error));
+      return undefined;
+    }
+    return entry;
   }
 
   /** Changes the index, one change at a time, and saves it. */
   updateIndex(change: (index: Index) => void): Promise<void> {
     const next = this.indexQueue.catch(() => undefined).then(async () => {
       change(this.index);
+      dropStaleLaunches(this.index);
       await writeAtomic(join(this.dir, "index.json"), JSON.stringify(this.index, null, 2) + "\n");
       this.onChange(null);
     });
@@ -288,16 +318,26 @@ export class Store {
   addLaunch(launch: PendingLaunch): Promise<void> {
     return this.updateIndex((index) => {
       index.launches[launch.id] = launch;
-      // Launches that never reached the hook (Orca refused them) are dropped after a day.
-      const old = Date.now() - 24 * 3600_000;
-      for (const [id, entry] of Object.entries(index.launches)) if (Date.parse(entry.createdAt) < old) delete index.launches[id];
     });
+  }
+
+  pendingLaunch(id: string): PendingLaunch | undefined {
+    const launch = this.index.launches[id];
+    return launch && !isLaunchExpired(launch) ? launch : undefined;
   }
 
   takeLaunch(id: string): PendingLaunch | undefined {
     const launch = this.index.launches[id];
-    if (launch) void this.updateIndex((index) => void delete index.launches[id]);
-    return launch;
+    if (!launch) return undefined;
+    delete this.index.launches[id];
+    void this.updateIndex(() => undefined).catch((error) => console.error("[ensemble] could not remove pending launch", error));
+    return isLaunchExpired(launch) ? undefined : launch;
+  }
+
+  /** Forgets a launch no hook will take (it started as a chat, which has no launch hook). */
+  dropLaunch(id: string): Promise<void> {
+    if (!this.index.launches[id]) return Promise.resolve();
+    return this.updateIndex((index) => void delete index.launches[id]);
   }
 
   // ----- Session state, as the tools read it

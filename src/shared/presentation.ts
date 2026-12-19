@@ -28,12 +28,14 @@ const en = {
     planner: "Choose a planner agent first.",
     workspaceWithoutLead: "Orca created the workspace but did not start the lead.",
     noAgent: "Orca did not start {{agent}}.",
+    profileUnsupported: 'This Orca launch cannot safely select the OpenCode 2 profile "{{profile}}".',
   },
   launch: {
+    undelivered: "Orca could not confirm delivery to {{agent}}. Check the terminal before resending.",
     chat: "{{agent}}: this agent takes a model only as a chat; it was started as one.",
     effort: "{{agent}}: this agent doesn't take that effort at launch; it runs its own default effort.",
   },
-  mode: { team: "team", delegation: "delegation" },
+  mode: { team: "team", delegation: "delegation", swarm: "swarm" },
 } as const;
 
 const zh = {
@@ -58,12 +60,14 @@ const zh = {
     planner: "请先选择规划智能体。",
     workspaceWithoutLead: "Orca 创建了工作区，但没有启动协调器。",
     noAgent: "Orca 没有启动 {{agent}}。",
+    profileUnsupported: "Orca 无法在此次启动中安全选择 OpenCode 2 配置「{{profile}}」。",
   },
   launch: {
+    undelivered: "Orca 无法确认任务已送达 {{agent}}。重新发送前请检查终端。",
     chat: "{{agent}}：这个智能体只有以聊天方式运行才接收模型，已按聊天启动。",
     effort: "{{agent}}：这个智能体不接受所指定的推理强度，改用它自己的默认强度。",
   },
-  mode: { team: "团队", delegation: "委派" },
+  mode: { team: "团队", delegation: "委派", swarm: "蜂群" },
 } satisfies CatalogueShape<typeof en>;
 
 const ru = {
@@ -91,15 +95,49 @@ const ru = {
     planner: "Сначала выберите агента для проектирования команды.",
     workspaceWithoutLead: "Orca создала рабочую область, но координатор не запущен.",
     noAgent: "Orca не удалось запустить {{agent}}.",
+    profileUnsupported: "При этом запуске Orca не может безопасно выбрать профиль OpenCode 2 «{{profile}}».",
   },
   launch: {
+    undelivered: "Orca не подтвердила доставку поручения агенту {{agent}}. Проверьте терминал перед повторной отправкой.",
     chat: "{{agent}} принимает модель только в режиме чата. Агент запущен в чате.",
     effort: "{{agent}} не поддерживает заданный уровень рассуждений при запуске. Используется уровень по умолчанию.",
   },
-  mode: { team: "команда", delegation: "делегирование" },
+  mode: { team: "команда", delegation: "делегирование", swarm: "передача задач" },
 } satisfies CatalogueShape<typeof en>;
 
-const catalogues = { en, ru, zh };
+const zhHant = {
+  status: { team: "團隊", active: "團隊 {{count}}", working: "{{count}} 工作中", confirm: "{{count}} 待確認", tooltip: "代理團隊：開啟面板" },
+  command: {
+    noRun: "還沒有團隊執行。",
+    installed: "已安裝 {{path}}。其他代理或終端可執行 `orca-ensemble help`。若 ~/.local/bin 不在 PATH，請使用完整路徑。",
+    installFailed: "安裝失敗：{{error}}",
+    startHere: "在右側 Ensemble 面板選擇團隊並開始，或在新代理的第一則訊息開頭輸入 @team。",
+  },
+  error: {
+    noCli: "找不到 Orca CLI，無法在背景啟動成員或傳送訊息。",
+    wsl: "代理團隊無法在 WSL 工作區執行。請選擇 Windows 工作區。",
+    noWorkspace: "請選擇工作區或專案。",
+    teamFile: "無法讀取團隊檔案 {{file}}。",
+    preset: "找不到預設組態。",
+    gone: "該工作階段已結束。",
+    locked: "本工作階段已鎖定為 {{mode}} 模式。",
+    noRun: "找不到該次執行。",
+    openReport: "Orca 無法開啟執行報告。",
+    checkout: "該目錄不是 Orca 的工作區。",
+    planner: "請先選擇規劃代理。",
+    workspaceWithoutLead: "Orca 已建立工作區，但未啟動協調者。",
+    noAgent: "Orca 未啟動 {{agent}}。",
+    profileUnsupported: "Orca 無法在這次啟動中安全選擇 OpenCode 2 設定檔「{{profile}}」。",
+  },
+  launch: {
+    undelivered: "Orca 無法確認任務已送達 {{agent}}。重新傳送前請檢查終端機。",
+    chat: "{{agent}}：這個代理只有以聊天方式執行才接收模型，已按聊天啟動。",
+    effort: "{{agent}}：這個代理不接受所指定的推理強度，改用它自己的預設強度。",
+  },
+  mode: { team: "團隊", delegation: "委派", swarm: "蜂群" },
+} satisfies CatalogueShape<typeof en>;
+
+const catalogues = { en, ru, zh, "zh-Hant": zhHant };
 export const presentation = (language: UiLanguage) => translator(catalogues, language);
 export const englishPresentation = presentation("en");
 
@@ -114,9 +152,11 @@ export function presentError(message: string, language: UiLanguage): string {
   if (file) return local("error.teamFile", { file });
   const agent = /^Orca did not start (.+)\.$/s.exec(message)?.[1];
   if (agent) return local("error.noAgent", { agent });
-  const locked = /^This session is locked to (team|delegation) mode\.$/.exec(message)?.[1]
+  const profile = /^This Orca launch cannot safely select the OpenCode 2 profile "(.+)"\.$/s.exec(message)?.[1];
+  if (profile) return local("error.profileUnsupported", { profile });
+  const locked = /^This session is locked to (team|delegation|swarm) mode\.$/.exec(message)?.[1]
     ?? ({ "本会话已锁定为团队模式。": "team", "本会话已锁定为委派模式。": "delegation" } as const)[message as "本会话已锁定为团队模式。" | "本会话已锁定为委派模式。"];
-  if (locked === "team" || locked === "delegation") return local("error.locked", { mode: local(`mode.${locked}`) });
+  if (locked === "team" || locked === "delegation" || locked === "swarm") return local("error.locked", { mode: local(`mode.${locked}`) });
   return message;
 }
 

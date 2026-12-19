@@ -23,6 +23,7 @@ const messages = {
   en: translator(catalogues, "en"),
   ru: translator(catalogues, "ru"),
   zh: translator(catalogues, "zh"),
+  "zh-Hant": translator(catalogues, "zh-Hant"),
 };
 
 export function t(key: Key, vars?: Readonly<Record<string, string | number>>): string {

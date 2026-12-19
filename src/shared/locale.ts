@@ -1,18 +1,20 @@
 /** Resolve the primary language of an Orca or system locale. */
-export function localeLanguage(locale: string | null | undefined): "en" | "zh" | "ru" {
-  const primary = locale?.trim().toLowerCase().split(/[-_]/, 1)[0];
+export function localeLanguage(locale: string | null | undefined): UiLanguage {
+  const tag = (locale ?? "").trim().toLowerCase().replace(/_/g, "-");
+  if (/^zh-(hant|tw|hk|mo)(-|$)/.test(tag)) return "zh-Hant";
+  const primary = tag.split("-", 1)[0];
   return primary === "ru" || primary === "zh" ? primary : "en";
 }
 
-export const LANGUAGE_LABELS = { en: "English", ru: "Русский", zh: "中文" } as const;
-export const FORMAT_LOCALES = { en: "en", ru: "ru", zh: "zh-CN" } as const;
+export const LANGUAGE_LABELS = { en: "English", ru: "Русский", zh: "中文（简体）", "zh-Hant": "繁體中文（台灣）" } as const;
+export const FORMAT_LOCALES = { en: "en", ru: "ru", zh: "zh-CN", "zh-Hant": "zh-TW" } as const;
 
-export const INTERFACE_LANGUAGES = ["auto", "en", "ru", "zh"] as const;
+export const INTERFACE_LANGUAGES = ["auto", "en", "ru", "zh", "zh-Hant"] as const;
 export type InterfaceLanguage = (typeof INTERFACE_LANGUAGES)[number];
 export type UiLanguage = Exclude<InterfaceLanguage, "auto">;
 
 export function interfaceLanguageSetting(value: unknown): InterfaceLanguage {
-  return value === "en" || value === "ru" || value === "zh" || value === "auto" ? value : "ru";
+  return value === "en" || value === "ru" || value === "zh" || value === "zh-Hant" || value === "auto" ? value : "ru";
 }
 
 export function resolveInterfaceLanguage(value: unknown, locale?: string | null): UiLanguage {
@@ -46,9 +48,9 @@ const intl = (language: UiLanguage) => ({
   numbers: new Intl.NumberFormat(FORMAT_LOCALES[language]),
   plurals: new Intl.PluralRules(FORMAT_LOCALES[language]),
 });
-const formats = { en: intl("en"), ru: intl("ru"), zh: intl("zh") };
+const formats = { en: intl("en"), ru: intl("ru"), zh: intl("zh"), "zh-Hant": intl("zh-Hant") };
 
-export function translator<T extends Catalogue>(catalogues: { en: T; ru: Catalogue; zh: Catalogue }, language: UiLanguage) {
+export function translator<T extends Catalogue>(catalogues: { en: T; ru: Catalogue; zh: Catalogue; "zh-Hant"?: Catalogue }, language: UiLanguage) {
   const { numbers } = formats[language];
   return (key: MessageKey<T>, vars: Vars = {}): string => {
     const count = vars.count;

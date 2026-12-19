@@ -9,6 +9,7 @@ export interface RuntimeDraft {
   agent: string;
   model?: string;
   effort?: string;
+  openCodeAgent?: string;
   /** Chat (Orca's graphical client) or terminal; unset is a chat when the agent can be one. */
   surface?: Surface;
 }
@@ -30,10 +31,14 @@ export interface TeamDraft {
   name: string;
   goal: string;
   mode: TeamMode;
+  /** Team mode starts as soon as the lead records the brief and task plan, without the user's confirmation. */
+  autoApprove?: boolean;
   lead: RuntimeDraft;
   roles: RoleDraft[];
   candidates: CandidateDraft[];
   language?: PromptLanguage;
+  /** Unset: the plugin's default. A number out of range stays, for the editor to flag. */
+  maxMembers?: number;
   preset?: { id: string; name: string };
 }
 
@@ -63,7 +68,7 @@ function surfaceOfRaw(value: unknown, lost: string[], path: string): Surface | u
 }
 
 function runtimeOf(raw: Obj, lost: string[], path: string): RuntimeDraft {
-  return { agent: text(raw.agent, lost, `${path}.agent`), model: optional(raw.model, lost, `${path}.model`), effort: optional(raw.effort, lost, `${path}.effort`), surface: surfaceOfRaw(raw.surface, lost, `${path}.surface`) };
+  return { agent: text(raw.agent, lost, `${path}.agent`), model: optional(raw.model, lost, `${path}.model`), effort: optional(raw.effort, lost, `${path}.effort`), openCodeAgent: optional(raw.openCodeAgent, lost, `${path}.openCodeAgent`), surface: surfaceOfRaw(raw.surface, lost, `${path}.surface`) };
 }
 
 function listOf(value: unknown, lost: string[], path: string): unknown[] {
@@ -81,6 +86,7 @@ export function toDraft(raw: Obj): { team: TeamDraft; lost: string[] } {
   const lost: string[] = [];
   if (raw.version !== undefined && raw.version !== 1) lost.push("version");
   const mode = raw.mode === undefined ? "auto" : isTeamMode(raw.mode) ? raw.mode : (lost.push("mode"), "auto");
+  const autoApprove = raw.autoApprove === undefined || raw.autoApprove === null ? undefined : typeof raw.autoApprove === "boolean" ? raw.autoApprove : (lost.push("autoApprove"), undefined);
   const language = raw.language === undefined || raw.language === null ? undefined : isPromptLanguage(raw.language) ? raw.language : (lost.push("language"), undefined);
   const lead = isObject(raw.lead) ? { ...raw.lead, ...runtimeOf(raw.lead, lost, "lead") } : (lost.push("lead"), { agent: "claude" });
   const roles = listOf(raw.roles, lost, "roles").flatMap((entry, index): RoleDraft[] => {
@@ -93,7 +99,8 @@ export function toDraft(raw: Obj): { team: TeamDraft; lost: string[] } {
     return [{ ...entry, name: text(entry.name, lost, `candidates.${index}.name`), ...runtimeOf(entry, lost, `candidates.${index}`), notes: text(entry.notes, lost, `candidates.${index}.notes`) }];
   });
   const preset = isObject(raw.preset) && typeof raw.preset.id === "string" && typeof raw.preset.name === "string" ? { id: raw.preset.id, name: raw.preset.name } : raw.preset === undefined ? undefined : (lost.push("preset"), undefined);
-  const team: TeamDraft = { ...raw, version: 1, name: text(raw.name, lost, "name"), goal: text(raw.goal, lost, "goal"), mode, lead, roles, candidates, language, preset };
+  const maxMembers = raw.maxMembers === undefined || raw.maxMembers === null ? undefined : typeof raw.maxMembers === "number" ? raw.maxMembers : (lost.push("maxMembers"), undefined);
+  const team: TeamDraft = { ...raw, version: 1, name: text(raw.name, lost, "name"), goal: text(raw.goal, lost, "goal"), mode, autoApprove, lead, roles, candidates, language, maxMembers, preset };
   return { team, lost: [...new Set(lost)] };
 }
 
@@ -184,5 +191,5 @@ export function newCandidate(team: TeamDraft): CandidateDraft {
 
 /** A runtime with empty model and effort dropped, so they are left out of the file. */
 export function cleanRuntime<T extends RuntimeDraft>(runtime: T): T {
-  return { ...runtime, model: runtime.model?.trim() ? runtime.model : undefined, effort: runtime.effort?.trim() ? runtime.effort : undefined };
+  return { ...runtime, model: runtime.model?.trim() ? runtime.model : undefined, effort: runtime.effort?.trim() ? runtime.effort : undefined, openCodeAgent: runtime.openCodeAgent?.trim() || undefined };
 }

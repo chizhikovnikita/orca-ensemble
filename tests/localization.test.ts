@@ -13,6 +13,8 @@ describe("Ensemble localization", () => {
     expect(resolveInterfaceLanguage("en", "ru_RU")).toBe("en");
     expect(resolveInterfaceLanguage("auto", "zh-CN")).toBe("zh");
     expect(languageFromLocale("ru_RU")).toBe("ru");
+    expect(resolveInterfaceLanguage("auto", "zh-TW")).toBe("zh-Hant");
+    expect(resolveInterfaceLanguage("ru", "zh-TW")).toBe("ru");
     expect(languageFromLocale("de-DE")).toBe("en");
   });
 
@@ -38,6 +40,7 @@ describe("Ensemble localization", () => {
     expect(prompt).toContain(path);
     expect(plannerPrompt("Цель проекта", path, "ru")).toContain('"language": "ru"');
     expect(toolsFor("ru").lead.map((tool) => tool.name)).toEqual(toolsFor("en").lead.map((tool) => tool.name));
+    expect(promptsFor("ru").handoffPrompt({ id: "R1234" } as Parameters<ReturnType<typeof promptsFor>["handoffPrompt"]>[0], "writer", "T1", "Контекст")).toContain("agent-team handoff");
 
     const brief: Brief = { title: "Задача", goal: "Проверить API", requirements: ["POST /login"], acceptance: [], constraints: [], outOfScope: [], userConfirmation: "Да" };
     const now = "2026-01-01T00:00:00.000Z";

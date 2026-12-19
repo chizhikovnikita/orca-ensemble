@@ -4,6 +4,7 @@ import { addPost, addTasks, createRun, upsertMember, type BoardPost, type BoardT
 import { PLUGIN_MESSAGE_PREFIX, TEAM_BIN } from "../src/shared/modes";
 import * as en from "../src/shared/prompt";
 import * as zh from "../src/shared/prompt-zh";
+import * as hant from "../src/shared/prompt-zh-hant";
 import { checkTeam, type Team } from "../src/shared/team";
 
 const NOW = "2026-11-16T00:00:00.000Z";
@@ -33,7 +34,7 @@ const brief: Brief = {
   userConfirmation: "好的，开始吧",
 };
 
-function makeRun(planApproval: boolean, mode: "team" | "delegation" = "team"): Run {
+function makeRun(planApproval: boolean, mode: "team" | "delegation" | "swarm" = "team"): Run {
   let run = createRun({ id: "R1A2B3C4D", leadAgentId: "lead", workspaceId: "w", mode, title: "Login", planApproval, brief, language: "zh", now: NOW });
   run = upsertMember(run, { role: "api", agentId: "a1", title: "api", task: "" }, NOW);
   run = upsertMember(run, { role: "fast", agentId: "f1", title: "fast", task: "" }, NOW);
@@ -52,7 +53,7 @@ function withPlan(task: BoardTask, status: "approved" | "rejected", feedback: st
 }
 
 /** Every exported function, called with fixtures that cover its branches: [label, English output, Chinese output]. */
-function cases(): Array<[string, string, string]> {
+function cases(chineseModule: typeof en = zh): Array<[string, string, string]> {
   const team = makeTeam();
   const bare = makeTeam(false);
   const plain = makeRun(false);
@@ -65,10 +66,11 @@ function cases(): Array<[string, string, string]> {
   const post: BoardPost = addPost(plain, { author: "fast", agentId: "f1", kind: "question", text: "Which field holds the email?", to: ["api"], files: ["src/api/schema.ts"] }, NOW).post;
   // api (a1) holds T1 and stopped without finishing it, after its reminders.
   const stalled: Run = { ...plain, tasks: plain.tasks.map((entry, at) => (at === 0 ? { ...entry, state: "doing" as const, owner: "a1", ownerTitle: "api" } : entry)), members: plain.members.map((member) => (member.agentId === "a1" ? { ...member, state: "done" as const, reminders: 2 } : member)) };
-  const both = <A extends unknown[]>(label: string, pick: (m: typeof en) => (...args: A) => string, ...args: A): [string, string, string] => [label, pick(en)(...args), pick(zh as unknown as typeof en)(...args)];
+  const both = <A extends unknown[]>(label: string, pick: (m: typeof en) => (...args: A) => string, ...args: A): [string, string, string] => [label, pick(en)(...args), pick(chineseModule)(...args)];
   return [
     both("orchestratorPrompt", (m) => m.orchestratorPrompt, team, ".agents/teams/web.team.json"),
     both("orchestratorPrompt (no roles)", (m) => m.orchestratorPrompt, bare, "preset web"),
+    both("orchestratorPrompt (auto-approve)", (m) => m.orchestratorPrompt, { ...team, autoApprove: true }, ".agents/teams/web.team.json"),
     both("leadStartPrompt (request)", (m) => m.leadStartPrompt, team, "web", "Add a login page"),
     both("leadStartPrompt (no request)", (m) => m.leadStartPrompt, team, "web", "  "),
     both("teamChangedMessage", (m) => m.teamChangedMessage, team, "web.team.json"),
@@ -92,6 +94,9 @@ function cases(): Array<[string, string, string]> {
     both("broadcastPrompt (role)", (m) => m.broadcastPrompt, plain, "Use the new schema.", "api"),
     both("leadNoticePrompt (team)", (m) => m.leadNoticePrompt, plain),
     both("leadNoticePrompt (delegation)", (m) => m.leadNoticePrompt, delegation),
+    both("leadNoticePrompt (swarm)", (m) => m.leadNoticePrompt, makeRun(false, "swarm")),
+    both("swarmKickoffPrompt", (m) => m.swarmKickoffPrompt, makeRun(false, "swarm"), brief, [role, freeRole], role, ""),
+    both("handoffPrompt", (m) => m.handoffPrompt, makeRun(false, "swarm"), "api", "Add login endpoint", "Done the schema, need the handler."),
     both("planWaitingPrompt", (m) => m.planWaitingPrompt, gated, approved),
     both("leadAttentionPrompt", (m) => m.leadAttentionPrompt, plain, [{ ...post, to: ["lead"] }], [{ ...plain.members[0]!, state: "attention" as const }]),
     both("leadAttentionPrompt (mail only)", (m) => m.leadAttentionPrompt, plain, [{ ...post, to: ["lead"] }], []),
@@ -100,6 +105,7 @@ function cases(): Array<[string, string, string]> {
     both("modeChangedPrompt (team's mode)", (m) => m.modeChangedPrompt, null, "delegation"),
     both("memberStartPrompt", (m) => m.memberStartPrompt, team, role, "First work."),
     both("chatNote", (m) => m.chatNote, "/plugins/ensemble/bin/agent-team"),
+    both("chatNote (installed)", (m) => m.chatNote, "/plugins/ensemble/bin/agent-team", "/home/me/.local/bin/agent-team"),
     both("chatNote (Windows)", (m) => m.chatNote, "C:\\plugins\\ensemble\\bin\\agent-team"),
   ];
 }
@@ -152,6 +158,14 @@ describe("Chinese prompts", () => {
     for (const line of chinese.split("\n")) expect(line).not.toContain("——");
   });
 
+  it("gives agents a fallback when a login profile rebuilds PATH (#21)", () => {
+    const team = makeTeam();
+    for (const text of [en.orchestratorPrompt(team, "web"), en.memberSystemPrompt(team, role), en.leadStartPrompt(team, "web", ""), zh.orchestratorPrompt(team, "web"), zh.memberSystemPrompt(team, role), zh.leadStartPrompt(team, "web", "")]) {
+      expect(text).toContain('"$AGENT_TEAM_BIN/agent-team"');
+      expect(text).toContain("AGENT_TEAM_BIN");
+    }
+  });
+
   it("tells the lead and the members to work in Simplified Chinese", () => {
     const team = makeTeam();
     for (const text of [zh.orchestratorPrompt(team, "web"), zh.memberSystemPrompt(team, role), zh.memberStartPrompt(team, role, "work")]) {
@@ -182,5 +196,44 @@ describe("Chinese prompts", () => {
 
   it("has no em dash pair anywhere in the source", () => {
     expect(readFileSync(new URL("../src/shared/prompt-zh.ts", import.meta.url), "utf8")).not.toContain("——");
+  });
+});
+
+describe("Traditional Chinese prompts", () => {
+  it("exports every English export with the same function arity", () => {
+    expect(Object.keys(hant).sort()).toEqual(Object.keys(en).sort());
+    for (const name of Object.keys(en) as Array<keyof typeof en>) {
+      expect(hant[name].length, name).toBe(en[name].length);
+    }
+  });
+
+  it.each(cases(hant))("%s preserves commands and fixed protocol values", (label, english, traditional) => {
+    expect(traditional).toMatch(CJK);
+    for (const bit of codeBits(english)) expect(traditional, `${label}: ${bit}`).toContain(bit);
+    for (const value of KEPT_VALUES.filter((value) => english.includes(value))) expect(traditional).toContain(value);
+    expect(traditional).not.toContain("简体中文");
+    expect(traditional).not.toContain("簡體中文");
+  });
+
+  it("requires Traditional Chinese for both coordinator and members", () => {
+    const team = { ...makeTeam(), language: "zh-Hant" as const };
+    for (const text of [hant.orchestratorPrompt(team, "web"), hant.memberSystemPrompt(team, role), hant.memberStartPrompt(team, role, "work")]) {
+      expect(text).toContain("一律用繁體中文（台灣慣用語）回覆");
+      expect(text).toContain("程式碼、檔名、指令");
+    }
+    expect(hant.leadStartPrompt(team, "web", "request")).toContain("請用繁體中文回覆");
+    expect(hant.delegationTaskPrompt({ ...makeRun(false, "delegation"), language: "zh-Hant" }, "work")).toContain("請用繁體中文回覆");
+  });
+});
+
+describe("auto-approve in the lead's instructions", () => {
+  it("tells the lead that recording the brief starts the team, only when the team sets it", () => {
+    const team = makeTeam();
+    expect(en.orchestratorPrompt({ ...team, autoApprove: true }, "web")).toContain("This team auto-approves briefs");
+    expect(zh.orchestratorPrompt({ ...team, autoApprove: true }, "web")).toContain("本团队开启了自动审批");
+    expect(hant.orchestratorPrompt({ ...team, autoApprove: true }, "web")).toContain("本團隊開啟了自動核准");
+    expect(hant.orchestratorPrompt(team, "web")).not.toContain("自動核准");
+    expect(en.orchestratorPrompt(team, "web")).not.toContain("auto-approves");
+    expect(en.orchestratorPrompt(team, "web")).toContain("Only after the user replies to confirm it");
   });
 });

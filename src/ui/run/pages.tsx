@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { componentsOf, flowTotals, type RunComponent, type RunEvent } from "../../shared/flow";
 import type { PendingBriefView, RunDetail } from "../../shared/views";
 import { formatLocale, t } from "../i18n";
+import { STRINGS } from "../strings";
 import { AgentAvatar, Badge, Button, Chip, Empty, Icon, TONE } from "../kit";
 import {
   aboutText, agoText, Bullets, COMPONENT_ICON, componentColor, componentName, durationText, EventRow, Field, History, liveText, LongText, memberTone, partyName, PartyTag, SectionTitle, tint, Usage, type ComponentPage,
@@ -307,7 +308,7 @@ export function PlansPage({ run, now, wide, onFocusAgent }: PageProps) {
 
 const KIND_TONE: Record<string, string> = { brief: "var(--c-brief)", update: "var(--info)", finding: "var(--warn)", question: "var(--c-plans)", answer: "var(--c-board)", done: "var(--ok)", note: "var(--muted-fg)" };
 const AUTHOR_TONES = ["#60a5fa", "#f472b6", "#34d399", "#f5a524", "#a78bfa", "#22d3ee", "#e879f9", "#84cc16"];
-const kindName = (kind: string) => t(`report.kind.${kind}`) === `report.kind.${kind}` ? kind : t(`report.kind.${kind}`);
+const kindName = (kind: string) => Object.hasOwn(STRINGS.en.report.kind, kind) ? t(`report.kind.${kind as keyof typeof STRINGS.en.report.kind}`) : kind;
 const initials = (name: string) => name.replace(/#.*$/, "").slice(0, 2).toUpperCase();
 
 /** The team board as a conversation, oldest first, with each reader's inbox beside it. */
@@ -392,7 +393,7 @@ export function BoardPage({ run, now, wide, onFocusAgent }: PageProps) {
         const tone = authorTone(post.agentId, post.author);
         return (
           <div key={post.seq} className="r-post-wrap">
-            {newRound ? <div className="r-round-divider"><span>{run.mode === "team" ? t("session.round", { round: post.round, rounds: run.rounds }) : t("session.batch", { round: post.round })}</span></div> : null}
+            {newRound ? <div className="r-round-divider"><span>{run.mode === "team" ? t("session.round", { round: post.round, rounds: run.rounds }) : run.mode === "swarm" ? t("session.round", { round: post.round, rounds: run.rounds }) : t("session.batch", { round: post.round })}</span></div> : null}
             <div className={`r-post${lead ? " lead" : ""}${post.kind === "brief" ? " brief" : ""}`} style={tint(KIND_TONE[post.kind] ?? "var(--muted-fg)")}>
               <span className="r-avatar" style={{ "--tone": tone } as CSSProperties} title={author}>
                 {lead ? <Icon name="crown" size={13} /> : poster?.agent ? <AgentAvatar agent={poster.agent} model={poster.model} size={28} /> : initials(author)}
@@ -498,6 +499,10 @@ export function BriefPage({ run }: PageProps) {
         <div className="r-quote">
           <div className="r-field-label">{t("flow.brief.confirmation")}</div>
           <div className="r-text">“{brief.userConfirmation}”</div>
+        </div>
+      ) : brief.autoApproved ? (
+        <div className="r-quote">
+          <div className="r-text">{t("flow.brief.autoApproved")}</div>
         </div>
       ) : null}
       {sentTo.length ? (
@@ -869,6 +874,43 @@ export function FlowPage({ run, now, wide }: PageProps) {
 
 // ---------------------------------------------------------------------------------------------------------------------
 
+function HandoffsPage({ run, now, onFocusAgent }: PageProps) {
+  const handoffs = run.handoffs ?? [];
+  if (!handoffs.length) return <Empty icon="share-2">{t("flow.summary.handoffsNone")}</Empty>;
+  const kindIcon = { goal: "flag", pass: "share-2", return: "inbox", summary: "merge" } as const;
+  const kindTone = { goal: "var(--c-brief)", pass: "var(--c-handoffs)", return: "var(--c-reports)", summary: "var(--c-summary)" } as const;
+  return (
+    <section className="r-panel">
+      <div className="r-events">
+        {handoffs.map((handoff) => {
+          const from = handoff.from === run.leadAgentId ? t("flow.lead") : (run.members.find((m) => m.agentId === handoff.from)?.title ?? handoff.from);
+          const to = handoff.to === run.leadAgentId ? t("flow.lead") : (run.members.find((m) => m.agentId === handoff.to)?.title ?? handoff.to);
+          return (
+            <div key={handoff.seq} className="r-event" style={tint(kindTone[handoff.kind])}>
+              <span className="r-event-bar" />
+              <div className="r-event-body">
+                <div className="r-event-head">
+                  <span className="r-event-text">
+                    <b className="r-event-comp"><Icon name={kindIcon[handoff.kind]} size={12} /> {handoff.kind}</b>
+                    {" · "}
+                    <MemberTag run={run} agentId={handoff.from} fallback={from} onFocusAgent={onFocusAgent} />
+                    {" → "}
+                    <MemberTag run={run} agentId={handoff.to} fallback={to} onFocusAgent={onFocusAgent} />
+                    {handoff.taskId ? <span className="r-kind">{handoff.taskId}</span> : null}
+                  </span>
+                  <span className="r-event-ago" title={new Date(handoff.at).toLocaleString()}>{agoText(handoff.at, now)}</span>
+                </div>
+                {handoff.context ? <div className="r-event-note">{handoff.context}</div> : null}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+
 /** A component's page: what it is, its content, who uses it and its history. */
 export function ComponentBody({ run, page, now, wide, onFocusAgent }: PageProps & { page: ComponentPage }) {
   const events: RunEvent[] = run.events.filter((event) => page === "flow" || event.component === page);
@@ -880,6 +922,7 @@ export function ComponentBody({ run, page, now, wide, onFocusAgent }: PageProps 
       case "plans": return <PlansPage {...props} />;
       case "board": return <BoardPage {...props} />;
       case "claims": return <ClaimsPage {...props} />;
+      case "handoffs": return <HandoffsPage {...props} />;
       case "split": return <SplitPage {...props} />;
       case "contexts": return <ContextsPage {...props} />;
       case "reports": return <ReportsPage {...props} />;

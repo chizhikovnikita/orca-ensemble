@@ -14,7 +14,7 @@ function allCss() {
     }
   };
   walk("src/ui");
-  return ["src/ui/styles.css", ...files].map((file) => readFileSync(file, "utf8")).join("\n");
+  return ["src/ui/styles.css", ...files].map((file) => readFileSync(file, "utf8").replace(/\r\n/g, "\n")).join("\n");
 }
 
 const watch = process.argv.includes("--watch");

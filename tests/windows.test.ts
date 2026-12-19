@@ -113,7 +113,7 @@ describe("finding Orca's CLI", () => {
     mkdirSync(bin, { recursive: true });
     const cli = join(bin, "orca");
     writeFileSync(cli, "");
-    expect(cliOnPath({ PATH: `/usr/bin:${bin}` }, "linux")).toBe(cli);
+    if (process.platform !== "win32") expect(cliOnPath({ PATH: `/usr/bin:${bin}` }, "linux")).toBe(cli);
     expect(cliOnPath({ PATH: bin }, "win32")).toBeNull();
     expect(cliOnPath({ PATH: "/nonexistent-orca-path" }, "darwin")).toBeNull();
   });

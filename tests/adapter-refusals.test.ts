@@ -175,6 +175,18 @@ describe("a member terminal found gone", () => {
     expect(missing.goneReason("term_c")).toBe("terminal show: terminal_not_found: Terminal not found");
   });
 
+  it.each([
+    ["runtime_unavailable", "The process that last served this profile has exited"],
+    [undefined, "The orca CLI was not found"],
+    ["terminal_handle_stale", "The handle does not belong to this runtime"],
+    ["unknown_command", "Unknown command"],
+  ])("does not infer that an agent is gone from %s", async (code, message) => {
+    const adapter = new OrcaAdapter(worker);
+    vi.spyOn(adapter, "runCli").mockRejectedValue(Object.assign(new Error(message), { code }));
+    expect(await adapter.terminalAlive("term_live")).toBe(true);
+    expect(adapter.goneReason("term_live")).toBeNull();
+  });
+
   it("has no reason while it runs", async () => {
     const live = shown({ orphaned: false, connected: true });
     expect(await live.terminalAlive("term_d")).toBe(true);
@@ -186,5 +198,17 @@ describe("a member terminal found gone", () => {
     expect(workedFor("2026-12-13T09:59:18Z", at)).toBe("42 s");
     expect(workedFor("2026-12-13T09:50:12Z", at)).toBe("9.8 min");
     expect(workedFor("not a date", at)).toBe("an unknown time");
+  });
+
+  it("says how long it has been silent only when Orca saw it print, counting what the plugin typed into it (#37)", async () => {
+    const silent = shown({ connected: true, lastOutputAt: Date.now() - 90_000 });
+    expect(await silent.quietFor("term_e")).toBeGreaterThanOrEqual(90_000);
+    silent.noteWorking("term_e");
+    expect(await silent.quietFor("term_e")).toBeLessThan(1_000);
+    // No output since Orca attached the terminal, an Orca that doesn't say, a lost connection, a chat: unknown.
+    expect(await shown({ connected: true, lastOutputAt: null }).quietFor("term_f")).toBeNull();
+    expect(await shown({ connected: true }).quietFor("term_f")).toBeNull();
+    expect(await shown({ connected: false, lastOutputAt: Date.now() - 90_000 }).quietFor("term_f")).toBeNull();
+    expect(await shown({ connected: true, lastOutputAt: Date.now() - 90_000 }).quietFor("structured-agent-session-1")).toBeNull();
   });
 });

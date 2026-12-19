@@ -33,8 +33,9 @@ export const CHAT_OFFERED: ReadonlySet<string> = new Set([...CHAT_AGENTS, "openc
  * Where an agent runs: never a chat for a terminal-only agent or one whose chats share a tool process; else a chat when
  * asked, else a chat when its chat works.
  */
-export function surfaceOf(runtime: { agent: string; surface?: Surface | null }): Surface {
+export function surfaceOf(runtime: { agent: string; surface?: Surface | null; openCodeAgent?: string }): Surface {
   const agent = runtime.agent.trim();
+  if (agent === "opencode2" && runtime.openCodeAgent?.trim()) return "terminal";
   if (TERMINAL_ONLY.has(agent) || SHARED_TOOL_PROCESS_AGENTS.has(agent)) return "terminal";
   if (runtime.surface === "chat") return "chat";
   if (!canChat(agent)) return "terminal";

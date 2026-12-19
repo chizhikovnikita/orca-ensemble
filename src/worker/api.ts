@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { excerpt, taskOf, type Run } from "../shared/collab";
-import { effectiveMode, isPromptLanguage, isTeamMode, languageFromLocale, PLUGIN_MESSAGE_PREFIX, type PromptLanguage, type TeamMode } from "../shared/modes";
+import { effectiveMode, inLanguage, isPromptLanguage, isTeamMode, languageFromLocale, PLUGIN_MESSAGE_PREFIX, type PromptLanguage, type TeamMode } from "../shared/modes";
 import { promptsFor } from "../shared/prompts";
 import { plannerPrompt } from "../shared/planner";
 import { teamFileName, TEAMS_DIR, KNOWN_AGENTS } from "../shared/team";
@@ -13,8 +13,8 @@ import { blankTeam, checkTeam, newPresetId, teamTitle, type Preset, type Team } 
 import type { AppState, LeadView, PendingBriefView, ProjectView, RunDetail, RunView, StartInput } from "../shared/views";
 import type { OrcaAdapter } from "./adapter";
 import { surfaceOf, type Surface } from "../shared/agents";
-import { LaunchRefused, type LaunchNote } from "./adapter";
-import { advance, launchNoteText, resolveModel } from "./collab";
+import { LaunchRefused, refuseOpenCodeProfile, type LaunchNote } from "./adapter";
+import { advance, endLead, resolveModel } from "./collab";
 import { newLaunchId, type LeadSession, type Store, type TeamSource } from "./store";
 import { readPresets, saveTeamFile, teamFiles, teamOfLead, writePresets } from "./teams";
 import { modelChoices } from "./model-choices";
@@ -59,6 +59,7 @@ export function runView(run: Run, memberOf: (agentId: string) => { agent: string
     claims: run.claims.map((claim) => ({ role: claim.role, path: claim.path || "." })),
     events: run.events.slice(-60),
     batches: run.batches.map((batch) => ({ round: batch.round, title: excerpt(batch.title, 120), packets: batch.taskIds.length, warnings: batch.warnings.length, followUp: batch.followUp, summarized: batch.summaryAt !== null })),
+    handoffs: run.handoffs.map((handoff) => ({ seq: handoff.seq, at: handoff.at, from: handoff.from, to: handoff.to, taskId: handoff.taskId, kind: handoff.kind, context: excerpt(handoff.context, 300) })),
   };
 }
 
@@ -87,6 +88,7 @@ function detailView(run: Run, deps: ApiDeps): RunDetail {
     claims: run.claims.map((claim) => ({ ...claim, path: claim.path || "." })),
     events: run.events,
     batches: run.batches.map((batch) => ({ ...batch })),
+    handoffs: run.handoffs.map((handoff) => ({ ...handoff })),
   };
 }
 
@@ -100,7 +102,7 @@ function pendingView(lead: LeadSession): PendingBriefView | null {
     planApproval: pending.planApproval,
     tasks: (pending.tasks ?? []).map((task) => ({ title: task.title, detail: task.detail ?? "", role: task.role ?? null, after: (task.after ?? []).map(String), files: task.files ?? [] })),
     at: pending.at,
-    confirmed: pending.confirmedBy === "panel",
+    confirmed: !!pending.confirmedBy,
   };
 }
 
@@ -244,10 +246,10 @@ export function createApi(deps: ApiDeps) {
     const prompt = input.prompt;
     let started: { terminalId: string; surface: Surface; note: LaunchNote };
     try {
-      started = await adapter.launch({ path: input.path, agent: lead.agent, model, effort: lead.effort, prompt, chatPrompt: input.chatPrompt, focus: true, surface: wanted });
+      started = await adapter.launch({ path: input.path, agent: lead.agent, model, effort: lead.effort, openCodeAgent: lead.openCodeAgent, prompt, chatPrompt: input.chatPrompt, focus: true, surface: wanted });
     } catch (error) {
       if (!(error instanceof LaunchRefused) || error.reason !== "chat" || wanted !== "chat") throw error;
-      started = await adapter.launch({ path: input.path, agent: lead.agent, model, effort: lead.effort, prompt, focus: true, surface: "terminal" });
+      started = await adapter.launch({ path: input.path, agent: lead.agent, model, effort: lead.effort, openCodeAgent: lead.openCodeAgent, prompt, focus: true, surface: "terminal" });
     }
     await noteLaunchAdjustment(lead.agent, started.note);
     return started;
@@ -256,7 +258,7 @@ export function createApi(deps: ApiDeps) {
   async function noteLaunchAdjustment(agent: string, note: LaunchNote): Promise<void> {
     if (!note) return;
     const lang = await deps.interfaceLanguage?.() ?? languageFromLocale(deps.locale());
-    await adapter.notify("Ensemble", presentation(lang)(note === "chat" ? "launch.chat" : "launch.effort", { agent })).catch(() => undefined);
+    await adapter.notify("Ensemble", presentation(lang)(note === "chat" ? "launch.chat" : note === "prompt-undelivered" ? "launch.undelivered" : "launch.effort", { agent })).catch(() => undefined);
   }
 
   /** Refuses a workspace in WSL: the plugin leaves its agents' launches alone, so they have no `agent-team`. */
@@ -271,6 +273,7 @@ export function createApi(deps: ApiDeps) {
     const settings = await deps.settings();
     const picked = await resolveTeam(input.team);
     let team = picked.team;
+    refuseOpenCodeProfile(team.lead.openCodeAgent);
     const source = picked.source;
     const override = input.mode && isTeamMode(input.mode) && input.mode !== team.mode ? input.mode : null;
     const language = toLanguage(input.language ?? team.language, settings.language === "auto" ? languageFromLocale(deps.locale()) : settings.language);
@@ -280,16 +283,16 @@ export function createApi(deps: ApiDeps) {
     const sourceLabel = source.kind === "file" ? source.file : source.kind === "preset" ? `the preset "${teamTitle(team)}"` : "the team chosen at start";
     const prompt = P.leadStartPrompt(team, sourceLabel, input.request);
     const systemPrompt = P.orchestratorPrompt(team, sourceLabel);
-    const chatMarked = `${promptsFor(language).chatNote(adapter.teamBin)}\n\n${prompt}`;
+    const chatMarked = `${promptsFor(language).chatNote(adapter.teamBin, adapter.teamShim)}\n\n${prompt}`;
     const base = { projectId: null, projectName: "", source, team, language, mode: override, locked: null, roles: [], brief: null };
     const wanted = surfaceOf(team.lead);
     const model = team.lead.model && team.lead.agent === "pi" ? await resolveModel(team.lead.model) : team.lead.model;
     const marked = wanted === "chat" ? chatMarked : `[ensemble:${launchId}]\n${prompt}`;
     if (input.newWorkspace && input.projectPath) {
       await store.addLaunch({ id: launchId, kind: "lead", prompt, systemPrompt, lead: { ...base, workspaceId: null, path: "" }, createdAt: new Date().toISOString() });
-      const made = await adapter.createWorkspace({ projectPath: input.projectPath, name: input.newWorkspace.name, baseBranch: input.newWorkspace.baseBranch, agent: team.lead.agent, model, effort: team.lead.effort, prompt: marked, chatPrompt: chatMarked, surface: wanted }).catch(async (error: unknown) => {
+      const made = await adapter.createWorkspace({ projectPath: input.projectPath, name: input.newWorkspace.name, baseBranch: input.newWorkspace.baseBranch, agent: team.lead.agent, model, effort: team.lead.effort, openCodeAgent: team.lead.openCodeAgent, prompt: marked, chatPrompt: chatMarked, surface: wanted }).catch(async (error: unknown) => {
         if (!(error instanceof LaunchRefused) || error.reason !== "chat" || wanted !== "chat") throw error;
-        return adapter.createWorkspace({ projectPath: input.projectPath!, name: input.newWorkspace!.name, baseBranch: input.newWorkspace!.baseBranch, agent: team.lead.agent, model, effort: team.lead.effort, prompt: `[ensemble:${launchId}]\n${prompt}`, chatPrompt: chatMarked, surface: "terminal" });
+        return adapter.createWorkspace({ projectPath: input.projectPath!, name: input.newWorkspace!.name, baseBranch: input.newWorkspace!.baseBranch, agent: team.lead.agent, model, effort: team.lead.effort, openCodeAgent: team.lead.openCodeAgent, prompt: `[ensemble:${launchId}]\n${prompt}`, chatPrompt: chatMarked, surface: "terminal" });
       });
       await noteLaunchAdjustment(team.lead.agent, made.note);
       await store.updateIndex((index) => {
@@ -359,6 +362,7 @@ export function createApi(deps: ApiDeps) {
     const messages = {
       en: 'The user confirmed the brief and task plan in the Ensemble panel. Run agent-team kickoff now, with userConfirmation "confirmed in panel".',
       zh: '用户在「智能体团队」面板里确认了需求简报和任务计划。现在运行 agent-team kickoff，userConfirmation 填 "confirmed in panel"。',
+      "zh-Hant": '使用者在「代理團隊」面板裡確認了需求簡報和任務計畫。現在執行 agent-team kickoff，userConfirmation 填 "confirmed in panel"。',
       ru: 'Пользователь подтвердил бриф и план задач на панели Ensemble. Выполни agent-team kickoff со значением "confirmed in panel" в поле userConfirmation.',
     };
     const notified = await adapter.send(input.terminalId, `${PLUGIN_MESSAGE_PREFIX} ${messages[lead.language] ?? messages.en}`);
@@ -443,7 +447,7 @@ export function createApi(deps: ApiDeps) {
       return { ok: true };
     },
     endSession: async ({ terminalId }: { terminalId: string }) => {
-      await store.patchLead(terminalId, { endedAt: new Date().toISOString() });
+      await endLead(terminalId);
       return { ok: true };
     },
     nudge: async ({ runId }: { runId: string }) => {

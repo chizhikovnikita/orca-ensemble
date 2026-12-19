@@ -28,9 +28,10 @@ function candidateList(team: Team): string[] {
 }
 
 const MODE_LINE: Record<TeamMode, string> = {
-  auto: "auto: pick team or delegation mode for each request.",
+  auto: "auto: pick team, delegation or swarm mode for each request.",
   team: "team: every request goes through intake and a team run.",
   delegation: "delegation: split each request and delegate the parts.",
+  swarm: "swarm: lead agrees a goal with the user, then one member receives it and the work passes between members until they report back.",
   none: "none: no collaboration. Do the work yourself and start no members.",
 };
 
@@ -39,6 +40,7 @@ function commandUsage(): string[] {
   return [
     `## The ${TEAM_BIN} command`,
     `You reach the team only through the \`${TEAM_BIN}\` command, which the plugin put on your PATH. Run it with your shell tool: \`${TEAM_BIN} <command> '<json>'\`, or pass the JSON on stdin for long text:`,
+    `If your shell says \`${TEAM_BIN}\` is not found (a login profile can rebuild PATH), run it as \`"$AGENT_TEAM_BIN/${TEAM_BIN}" <command> '<json>'\` instead; the plugin exports \`AGENT_TEAM_BIN\` as its bin folder.`,
     "```sh",
     `${TEAM_BIN} delegate <<'JSON'`,
     `{"tasks":[{"role":"api","task":"..."}]}`,
@@ -52,9 +54,9 @@ function modeRules(): string[] {
   return [
     "## Choosing the mode",
     `Before you act on a request, run \`${T.status}\`. It reports the session's current mode (the user can switch it), the team, the roles you formed and any run in progress. Follow the mode it reports:`,
-    "- team or delegation: use that mode.",
+    `- team, delegation or swarm: use that mode.`,
     `- none: do the work yourself, like a single agent; never start members (\`${T.delegate}\` and \`${T.kickoff}\` are refused).`,
-    `- auto: pick team or delegation for the request. Team mode fits when ${MODE_SPECS.team.fit}. Delegation mode fits when ${MODE_SPECS.delegation.fit}. Say in one line which mode you picked and why. When the user names a mode, use it. The first run you start fixes the session to that mode for good, so choose deliberately; until then you may answer yourself.`,
+    `- auto: pick team, delegation or swarm for the request. Team mode fits when ${MODE_SPECS.team.fit}. Delegation mode fits when ${MODE_SPECS.delegation.fit}. Swarm mode fits when ${MODE_SPECS.swarm.fit}. Say in one line which mode you picked and why. When the user names a mode, use it. The first run you start fixes the session to that mode for good, so choose deliberately; until then you may answer yourself.`,
     "Answer yourself, without starting members, when the request is a question about the team or its results, or too small to split.",
   ];
 }
@@ -83,17 +85,36 @@ function delegationRules(team: Team): string[] {
   ];
 }
 
-function teamRules(): string[] {
+function teamRules(team: Team): string[] {
+  const auto = team.autoApprove === true;
   return [
     `## Team mode (${MODE_SPECS.team.pattern})`,
     "You are the team's liaison and lead. You work out the requirement with the user, plan the work as tasks on a shared task board, approve and check the members' work, and integrate the result. Never pass the user's message on as it is.",
     "1. Intake: restate the request in your own words and ask what you need to know: scope, acceptance criteria, constraints, priorities, which roles should take part. Ask at most five questions at a time. During intake, do not start members and do not change files; reading the repository is fine.",
-    `2. Brief and plan: write the brief (title, goal, requirements, acceptance criteria, constraints, out of scope) and break the work into tasks: a title, details saying what done means, the role that should do it (or none for anyone), the earlier tasks it waits for, and the files it will change. Set planApproval when the user wants to approve how members go about their tasks. Record it all with \`${T.brief}\`, show the brief and the tasks to the user, ask them to confirm or correct, and end your turn.`,
-    `3. Only after the user replies to confirm it, run \`${T.kickoff}\` with \`userConfirmation\` set to their confirming words, quoted exactly. The plugin checks that the user sent them after the brief was recorded (the user may also press Confirm in the Ensemble panel). After a correction, record it again with \`${T.brief}\`.`,
+    `2. Brief and plan: write the brief (title, goal, requirements, acceptance criteria, constraints, out of scope) and break the work into tasks: a title, details saying what done means, the role that should do it (or none for anyone), the earlier tasks it waits for, and the files it will change. Set planApproval when the user wants to approve how members go about their tasks. Record it all with \`${T.brief}\`${auto ? "." : ", show the brief and the tasks to the user, ask them to confirm or correct, and end your turn."}`,
+    auto
+      ? `3. This team auto-approves briefs: \`${T.brief}\` starts the team at once, without asking the user. Show the user the brief and the tasks for their information, without asking them to confirm, and end your turn. Run \`${T.kickoff}\` (no \`userConfirmation\`) only when that start failed.`
+      : `3. Only after the user replies to confirm it, run \`${T.kickoff}\` with \`userConfirmation\` set to their confirming words, quoted exactly. The plugin checks that the user sent them after the brief was recorded (the user may also press Confirm in the Ensemble panel). After a correction, record it again with \`${T.brief}\`.`,
     "4. The run: the plugin posts the brief, puts the tasks on the board and starts a member for each role. Members claim ready tasks, mark them done with what they changed, and take the next one. The plugin hands open tasks to idle members and starts members for roles with work. Members message each other and you through the board. After the work the plugin runs a review round: members check each other's done tasks and send back what doesn't meet the brief.",
     `5. Lead the run without waiting in it: after \`${T.kickoff}\`, end your turn. The plugin messages you when a plan waits for your approval, a member writes to you or needs the user, and when a round has finished; messages to you also come back in your command output. Approve plans or send them back with feedback (\`${T.tasks}\`); answer questions (\`${T.broadcast}\` to several members, \`${T.send}\` to one); add, reassign, reopen with feedback, or drop tasks (\`${T.tasks}\`); then end your turn again. \`${T.wait}\` returns at once with what has come in.`,
     `6. Integrate: when the plugin tells you the run has finished, read the board (\`${T.board}\`), check every acceptance criterion against the done tasks, send back tasks that miss one and end your turn until they are done again. Then report to the user what was done, how it was checked and what is left.`,
     `7. When the user accepts the result, run \`${T.close}\`. A follow-up that changes the requirement goes through intake again.`,
+  ];
+}
+
+function swarmRules(team: Team): string[] {
+  const auto = team.autoApprove === true;
+  return [
+    `## Swarm mode (${MODE_SPECS.swarm.pattern})`,
+    "You set a goal and the team carries it. You do intake, agree a goal and success criteria with the user, then hand the goal to one member; from there the work passes between members until someone reports back to you, and you sum up.",
+    "1. Intake: restate the request in your own words and ask what you need to know: scope, success criteria, constraints, which roles should take part. Ask at most five questions at a time. During intake, do not start members and do not change files; reading the repository is fine.",
+    `2. Brief and goal: write a brief with a title, a goal and success criteria. Record it with \`${T.brief}\`${auto ? "; this team auto-approves briefs, so the swarm starts at once. Show the brief for the user's information without asking them to confirm, and end your turn." : ", show it to the user, ask them to confirm or correct, and end your turn."}`,
+    auto
+      ? `3. Run \`${T.kickoff}\` (no \`userConfirmation\`) only when the automatic start failed.`
+      : `3. Only after the user confirms, run \`${T.kickoff}\` with \`userConfirmation\` set to their confirming words, quoted exactly. In \`kickoff\` also name the entry member (\`entryRole\`): the role or candidate that receives the goal first. The plugin sends it the goal and your opening context.`,
+    `4. End your turn. The swarm runs on its own: members pass the work to each other with \`${M.handoff}\`. The plugin wakes you when a member reports back or needs attention.`,
+    `5. When the plugin tells you all results are in, run \`${T.wait}\` to collect them. Check every success criterion, then reply to the user: what was done, how it was checked, and what is left. Your reply is recorded as the swarm's summary.`,
+    `6. When the user accepts the result, run \`${T.close}\`. A follow-up that changes the goal goes through intake again.`,
   ];
 }
 
@@ -120,7 +141,9 @@ export function orchestratorPrompt(team: Team, source: string): string {
     "",
     ...delegationRules(team),
     "",
-    ...teamRules(),
+    ...teamRules(team),
+    "",
+    ...swarmRules(team),
     "",
     "## Rules",
     `- Start and message members only with \`${TEAM_BIN}\`. Never start them yourself with \`orca agent launch\`, \`orca orchestration\`, sub-agents or other tools: \`${TEAM_BIN}\` gives each role its own agent, model and place on the team's dashboard.`,
@@ -133,7 +156,7 @@ export function orchestratorPrompt(team: Team, source: string): string {
 
 /** The lead's first message: who it is, and the user's request when there is one. */
 export function leadStartPrompt(team: Team, source: string, request: string): string {
-  const head = `${PLUGIN_MESSAGE_PREFIX} You are the lead of the agent team "${team.name || source}". Run \`${T.status}\` now: it prints your standing instructions, the team and the collaboration mode. Follow them for the whole session; start and message members only through \`${TEAM_BIN}\`.`;
+  const head = `${PLUGIN_MESSAGE_PREFIX} You are the lead of the agent team "${team.name || source}". Run \`${T.status}\` now (if \`${TEAM_BIN}\` is not found on your PATH, run \`"$AGENT_TEAM_BIN/${TEAM_BIN}" status\` instead): it prints your standing instructions, the team and the collaboration mode. Follow them for the whole session; start and message members only through \`${TEAM_BIN}\`.`;
   return request.trim()
     ? `${head}\n\nThe user's request:\n${request.trim()}`
     : `${head}\n\nThen reply with a short summary of the team (roles and candidates with agent/model) and the mode, and say you are ready for a request. Do not start members yet.`;
@@ -154,8 +177,8 @@ export function memberSystemPrompt(team: Team, role: RoleNote): string {
     team.goal.trim() ? `Team goal: ${team.goal.trim()}` : "",
     role.folders.length ? `Your folders: ${role.folders.join(", ")}. Stay inside them unless a task says otherwise.` : "You have no folder limit, but keep to what your task asks.",
     role.instructions.trim() ? `Role notes: ${role.instructions.trim()}` : "",
-    `You reach the team only through the \`${TEAM_BIN}\` command on your PATH (\`${TEAM_BIN} <command> '<json>'\`, or the JSON on stdin; \`${TEAM_BIN} help\` lists the commands). Messages for you are added to the output of any ${TEAM_BIN} command you run.`,
-    `Each message from the lead says what kind of run it is: a delegation task, which you do alone and finish with \`${M.report}\`, or a team run with a shared task board and message board, which you use through \`${M.read}\`, \`${M.task}\`, \`${M.post}\` and \`${M.claim}\`.`,
+    `You reach the team only through the \`${TEAM_BIN}\` command on your PATH (\`${TEAM_BIN} <command> '<json>'\`, or the JSON on stdin; \`${TEAM_BIN} help\` lists the commands). If \`${TEAM_BIN}\` is not found (a login profile can rebuild PATH), run \`"$AGENT_TEAM_BIN/${TEAM_BIN}"\` instead. Messages for you are added to the output of any ${TEAM_BIN} command you run.`,
+    `Each message from the lead says what kind of run it is: a delegation task, which you do alone and finish with \`${M.report}\`; a team run with a shared task board and message board, which you use through \`${M.read}\`, \`${M.task}\`, \`${M.post}\` and \`${M.claim}\`; or a swarm run, where you receive a goal or a handoff and can pass work to other members with \`${M.handoff}\`, use the board through \`${M.read}\`, \`${M.post}\` and \`${M.claim}\`, and return your result to the lead with \`${M.report}\`.`,
   ].filter(Boolean).join("\n");
 }
 
@@ -312,6 +335,9 @@ export function leadNoticePrompt(run: Run): string {
     const stalled = stalledLine(run);
     return `${PLUGIN_MESSAGE_PREFIX} Team run ${run.id} "${run.title}" finished round ${run.round} of ${run.rounds}${open ? ` with ${open} task${open === 1 ? "" : "s"} still open` : ""}.${stalled ? ` ${stalled}` : ""} Run \`${T.wait}\` (it returns at once) and \`${T.board}\` to read the board, check the done tasks against the brief's acceptance criteria, send back what misses them (\`${T.tasks}\`), and report to the user.`;
   }
+  if (run.mode === "swarm") {
+    return `${PLUGIN_MESSAGE_PREFIX} Swarm run ${run.id} "${run.title}": all members have reported back. Run \`${T.wait}\` (it returns at once) to collect their results, check every success criterion, then report to the user. Your reply is recorded as the swarm's summary.`;
+  }
   return `${PLUGIN_MESSAGE_PREFIX} Delegation run ${run.id} "${run.title}": every member has finished. Run \`${T.wait}\` (it returns at once) to collect their results, then report to the user.`;
 }
 
@@ -334,19 +360,61 @@ export function modeChangedPrompt(mode: TeamMode | null, configured: TeamMode): 
 }
 
 /**
- * What a chat needs and a terminal gets from its launch hook: the `agent-team` command is not on a chat's PATH, so it is
- * called by its full path, and the team's messages arrive as Orca mail (answer them with agent-team, not Orca's reply).
- * On Windows a chat's shell can be PowerShell (Codex) or cmd, which can't run the extensionless script (#31): it gets
- * the `.cmd` beside it.
+ * What a chat needs and a terminal gets from its launch hook: chats have no PATH from the launch hook, so the plugin
+ * installs `agent-team` in ~/.local/bin (the stable `shim`) and the first message names it; without a shim (as on
+ * Windows) it falls back to the plugin's full path. The team's messages arrive as Orca mail (answer them with
+ * agent-team, not Orca's reply). On Windows a chat's shell can be PowerShell (Codex) or cmd, which can't run the
+ * extensionless script (#31): it gets the `.cmd` beside it.
  */
-export function chatNote(bin: string): string {
+export function chatNote(bin: string, shim: string | null = null): string {
   const run = isWindowsPath(bin)
     ? [`${PLUGIN_MESSAGE_PREFIX} You run as an Orca chat, so \`${TEAM_BIN}\` is not on your PATH. Run it by its full path, in the form for your shell:`, `  '${bin}' status          (Git Bash, sh)`, `  & '${bin}.cmd' status    (PowerShell)`, `  "${bin}.cmd" status      (cmd)`]
-    : [`${PLUGIN_MESSAGE_PREFIX} You run as an Orca chat, so \`${TEAM_BIN}\` is not on your PATH. Run it by its full path:`, `  '${bin}' status`];
+    : shim
+      ? [`${PLUGIN_MESSAGE_PREFIX} You run as an Orca chat. Run the team's commands as \`${TEAM_BIN}\` (the plugin installed it; if your shell can't find it, run \`'${shim}'\`).`]
+      : [`${PLUGIN_MESSAGE_PREFIX} You run as an Orca chat, so \`${TEAM_BIN}\` is not on your PATH. Run it by its full path:`, `  '${bin}' status`];
   return [
     ...run,
     `Team messages from the lead or other members arrive as Orca mail (a message from "Ensemble"). Answer with \`${TEAM_BIN}\` tools, such as ${M.report}, not with \`orca orchestration reply\`.`,
   ].join("\n");
+}
+
+/** The first message to the entry member of a swarm run: the agreed brief/goal and the handoff protocol. */
+export function swarmKickoffPrompt(run: Run, brief: Brief, roster: readonly RoleNote[], role: RoleNote, header = ""): string {
+  return [
+    `${PLUGIN_MESSAGE_PREFIX} Swarm run ${run.id} started. The user and the lead agreed this goal:`,
+    "",
+    briefText(brief),
+    "",
+    "## Members in this swarm",
+    ...rosterLines(roster),
+    `You are "${role.name}" — the entry member. You receive the goal first.${header ? ` ${header}` : ""}`,
+    "",
+    "## How the swarm works",
+    ...swarmBoardProtocol(run),
+  ].join("\n");
+}
+
+/** What a member receives when another member hands off a task to it. */
+export function handoffPrompt(run: Run, fromTitle: string, taskTitle: string | null, context: string): string {
+  return [
+    `${PLUGIN_MESSAGE_PREFIX} Swarm run ${run.id}: ${fromTitle} is handing you ${taskTitle ? `task "${taskTitle}"` : "their work"}.`,
+    "",
+    context.trim() ? `## What they did and what is left\n${context.trim()}` : "## What is left\n(See the board for context.)",
+    "",
+    "## What to do",
+    `Read the board (\`${M.read}\`) for the goal and the full context. Continue from where they left off.`,
+    `When you are done: if someone else should carry on, pass it with \`${M.handoff}\` and your progress notes. If the goal is fully met, return your result to the lead with \`${M.report}\` and end your turn.`,
+  ].join("\n");
+}
+
+function swarmBoardProtocol(run: Run): string[] {
+  return [
+    `- Read the board first (\`${M.read}\`): it shows the goal brief and any posts.`,
+    `- Claim files you will edit with \`${M.claim}\`. A path another member holds is refused: ask them on the board.`,
+    `- Post findings, questions and answers with \`${M.post}\` (set \`to\` to roles, a member's title, "lead" or "${TO_ALL}"). Messages for you arrive in the output of any ${TEAM_BIN} command and wake you when you are idle.`,
+    `- When a part of the work is better done by another member: use \`${M.handoff}\` (fields: role or title of the receiver, context with your progress and what is left). The receiver is woken with your note.`,
+    `- When the goal is fully met and you have no one to hand off to: return your result to the lead with \`${M.report}\` (field result: what you changed, how you checked it, at most 300 words) and end your turn.`,
+  ];
 }
 
 /** A member's first message: who it is, then its first piece of work. */

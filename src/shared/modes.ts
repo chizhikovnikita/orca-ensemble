@@ -4,7 +4,7 @@ import { localeLanguage } from "./locale";
 // keeps it for the whole session). Each mode is a pattern from the multi-agent catalogue (MA-xx).
 
 /** The modes a collaboration run can use. */
-export const COLLAB_MODES = ["team", "delegation"] as const;
+export const COLLAB_MODES = ["team", "delegation", "swarm"] as const;
 export type CollabMode = (typeof COLLAB_MODES)[number];
 
 /** What a team or a session can be set to: one mode, "auto" to pick one, or "none" for no collaboration. */
@@ -41,6 +41,14 @@ export const MODE_SPECS: Record<CollabMode, ModeSpec> = {
     visibility: "isolated",
     fit: "the request splits into parts with clear owners that can be done without talking to each other (independent features, research per area, read-only exploration)",
     unfit: "parts that must agree on shared details while they are built, or many parts writing the same files",
+  },
+  swarm: {
+    id: "swarm",
+    pattern: "MA-01",
+    intake: true,
+    visibility: "shared",
+    fit: "the request unfolds as it is worked on — the next step depends on what the previous agent found, roles and boundaries aren't predictable up front, and passing the work along is cheaper than planning every part in advance",
+    unfit: "work that splits cleanly into independent parts with known owners (use delegation instead)",
   },
 };
 
@@ -86,6 +94,7 @@ export const MEMBER_TOOLS = {
   post: `${TEAM_BIN} post`,
   claim: `${TEAM_BIN} claim`,
   task: `${TEAM_BIN} task`,
+  handoff: `${TEAM_BIN} handoff`,
   report: `${TEAM_BIN} report`,
 } as const;
 
@@ -95,7 +104,7 @@ export const PLUGIN_MESSAGE_PREFIX = "[ensemble]";
 export const LEGACY_MESSAGE_PREFIX = "[agent-team]";
 
 /** Languages the plugin writes agent instructions in; the agents reply in it too. */
-export const PROMPT_LANGUAGES = ["zh", "en", "ru"] as const;
+export const PROMPT_LANGUAGES = ["zh", "zh-Hant", "en", "ru"] as const;
 export type PromptLanguage = (typeof PROMPT_LANGUAGES)[number];
 
 /** The prompt language for an app locale such as `zh-CN`: Russian or Chinese when supported, otherwise English. */
@@ -105,4 +114,14 @@ export function languageFromLocale(locale: string | null | undefined): PromptLan
 
 export function isPromptLanguage(value: unknown): value is PromptLanguage {
   return typeof value === "string" && (PROMPT_LANGUAGES as readonly string[]).includes(value);
+}
+
+/** Whether a language is Chinese, Simplified or Traditional: for full-width punctuation and the like. */
+export function isChinese(lang: PromptLanguage | null | undefined): boolean {
+  return lang === "zh" || lang === "zh-Hant";
+}
+
+/** The text for a language, given in English, Simplified and Traditional Chinese; English when unset. */
+export function inLanguage<T>(lang: PromptLanguage | null | undefined, en: T, zh: T, zhHant: T, ru: T = en): T {
+  return lang === "zh" ? zh : lang === "zh-Hant" ? zhHant : lang === "ru" ? ru : en;
 }

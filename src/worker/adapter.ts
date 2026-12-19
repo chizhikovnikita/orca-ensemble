@@ -9,7 +9,7 @@ import { execFile, execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir, platform } from "node:os";
 import { delimiter, dirname, join, posix, win32 } from "node:path";
-import { chatHandleFromPaneKey, chatSessionId, isChatHandle, parseOmpModels, parsePiModels, type Surface } from "../shared/agents";
+import { CHAT_HANDLE_PREFIX, chatHandleFromPaneKey, chatSessionId, isChatHandle, parseOmpModels, parsePiModels, type Surface } from "../shared/agents";
 import { commandLineTooLong, orcaCliName } from "../shared/paths";
 import { callerIs } from "./caller";
 
@@ -50,8 +50,14 @@ export class LaunchRefused extends Error {
   }
 }
 
-/** What changed on a retried launch: the effort or the requested terminal surface. */
-export type LaunchNote = "effort" | "chat" | null;
+/** Delivery information when Orca needed a different surface, effort or prompt path. */
+export type LaunchNote = "effort" | "chat" | "prompt-undelivered" | null;
+
+export class UnsupportedOpenCodeProfile extends Error {}
+
+export function refuseOpenCodeProfile(profile?: string): void {
+  if (profile) throw new UnsupportedOpenCodeProfile(`This Orca launch cannot safely select the OpenCode 2 profile "${profile}".`);
+}
 
 /** Orca refusing a launch before it started anything: as a chat, or with a model it can't pass to this agent. */
 export function launchRefusal(message: string, code?: string): LaunchRefusal | null {
@@ -241,6 +247,11 @@ export function listModelsCommand(agent: "pi" | "omp", os: NodeJS.Platform = pla
   return { file: shell, args: ["-lc", line] };
 }
 
+/** Orca can open the reserved pane before OpenCode attaches when the launch is revealed immediately. */
+function deferOpenCodeFocus(agent: string, surface: Surface): boolean {
+  return surface === "terminal" && (agent === "opencode" || agent === "opencode2");
+}
+
 export class OrcaAdapter {
   /** Agents by terminal id, kept from agent.status.changed and agents.list. */
   readonly agents = new Map<string, AgentRow & { workspaceId: string | null; workspaceListId?: string; at: number }>();
@@ -252,6 +263,11 @@ export class OrcaAdapter {
   chatLead: (handle: string) => string | null = () => null;
   /** The `agent-team` command, for agents whose shell has no PATH from the launch hook (chats). */
   teamBin = "agent-team";
+  /** Consumes an unconsumed PendingLaunch when a launch failed, opened as a chat, or skipped the launch hook. */
+  pendingLaunch?: (launchId: string) => boolean;
+  consumePendingLaunch?: (launchId: string) => { prompt: string; systemPrompt?: string } | undefined;
+  /** The stable `agent-team` installed in ~/.local/bin, which a chat's first message names; null when it could not be installed. */
+  teamShim: string | null = null;
   private cli: string | null;
   private profile: string | null;
   /** Whether Orca named the profile itself; then nothing an agent reports changes it. */
@@ -357,6 +373,33 @@ export class OrcaAdapter {
   noteWorking(terminalId: string): void {
     const was = this.agents.get(terminalId);
     if (was) this.agents.set(terminalId, { ...was, state: "working", at: Date.now() });
+    this.workedAt.set(terminalId, Date.now());
+  }
+  /** When each agent was last typed into or ran a command: its terminal may not have printed the turn yet. */
+  private readonly workedAt = new Map<string, number>();
+
+  /** Marks an agent idle: its turn is over, though Orca didn't say so (see quietFor). */
+  noteIdle(terminalId: string): void {
+    const was = this.agents.get(terminalId);
+    if (was) this.agents.set(terminalId, { ...was, state: "done", at: Date.now() });
+  }
+
+  /**
+   * How long, in ms, a terminal has printed nothing and had nothing typed into it. A TUI agent repaints while it works,
+   * so a long silence means it waits for input, whatever its status says: Orca can miss a short turn, and then reports no
+   * end of it either (#37). Null when it can't be told: a chat, a gone terminal, or no output since Orca attached the
+   * terminal (Orca's own idle check reads that the same way).
+   */
+  async quietFor(terminalId: string): Promise<number | null> {
+    if (isChatHandle(terminalId)) return null;
+    try {
+      const result = await this.runCli<{ terminal?: { connected?: boolean; lastOutputAt?: number | null } }>(["terminal", "show", "--terminal", terminalId], 15_000);
+      const last = result?.terminal?.lastOutputAt;
+      if (result?.terminal?.connected === false || typeof last !== "number") return null;
+      return Math.max(0, Date.now() - Math.max(last, this.workedAt.get(terminalId) ?? 0));
+    } catch {
+      return null;
+    }
   }
 
   stateOf(terminalId: string): AgentState | null {
@@ -386,13 +429,14 @@ export class OrcaAdapter {
 
   /**
    * An agent's state when no status event told it yet (the worker just started, or its workspace isn't focused):
-   * idle when its terminal printed nothing for a while, else working. Cached for 10 s; null when the terminal is gone.
+   * idle when its terminal printed nothing for a while, else working; a chat's as `orca agent list` shows it (`path`: the
+   * chat's workspace). Cached for 10 s; null when the terminal is gone or the chat isn't listed.
    */
   private probes = new Map<string, { at: number; state: AgentState | null }>();
-  async probeState(terminalId: string): Promise<AgentState | null> {
+  async probeState(terminalId: string, path?: string | null): Promise<AgentState | null> {
     const known = this.agents.get(terminalId);
     if (known) return known.state;
-    if (isChatHandle(terminalId)) return null;
+    if (isChatHandle(terminalId)) return ((await this.listedChats(path)) ?? (path ? await this.listedChats() : null))?.get(terminalId) ?? null;
     const cached = this.probes.get(terminalId);
     if (cached && Date.now() - cached.at < 10_000) return cached.state;
     let state: AgentState | null = null;
@@ -405,6 +449,31 @@ export class OrcaAdapter {
     }
     this.probes.set(terminalId, { at: Date.now(), state });
     return state;
+  }
+
+  /**
+   * The states of the chats `orca agent list` shows (of the workspace at `path`, or all), by handle: agents.list names a
+   * chat only by its agent's session, which a worker learns from a status event, and a chat idle since before the worker
+   * started sends none (#38). Cached for 10 s; null when the CLI can't tell.
+   */
+  private chatListings = new Map<string, { at: number; chats: Promise<Map<string, AgentState> | null> }>();
+  private listedChats(path?: string | null): Promise<Map<string, AgentState> | null> {
+    const scope = path ?? "";
+    const cached = this.chatListings.get(scope);
+    if (cached && Date.now() - cached.at < 10_000) return cached.chats;
+    type Listed = { agents?: { kind?: string; orcaSessionId?: string; paneKey?: string; state?: AgentState }[] };
+    const chats = this.runCli<Listed>(["agent", "list", ...(path ? ["--worktree", `path:${path}`] : [])], 15_000)
+      .then((result) => {
+        const states = new Map<string, AgentState>();
+        for (const row of result.agents ?? []) {
+          const handle = chatHandleFromPaneKey(row.paneKey) ?? (row.kind === "chat" && row.orcaSessionId ? `${CHAT_HANDLE_PREFIX}${row.orcaSessionId}` : null);
+          if (handle && row.state) states.set(handle, row.state);
+        }
+        return states;
+      })
+      .catch(() => null);
+    this.chatListings.set(scope, { at: Date.now(), chats });
+    return chats;
   }
 
   async listWorkspaces(): Promise<WorkspaceRow[]> {
@@ -466,11 +535,14 @@ export class OrcaAdapter {
       reason = goneShown(result.terminal);
     } catch (error) {
       const message = String((error as Error).message);
-      alive = !/not.found|unknown|no terminal|exited/i.test(message);
       const code = (error as { code?: string }).code;
+      // A stale handle can also mean it was presented to the wrong Orca runtime.
+      alive = code !== "terminal_not_found" && code !== "terminal_gone";
       reason = `terminal show: ${code ? `${code}: ` : ""}${message}`.slice(0, 300);
     }
-    if (!alive) {
+    if (alive) {
+      this.goneReasons.delete(terminalId);
+    } else {
       this.agents.delete(terminalId);
       this.goneReasons.set(terminalId, reason);
     }
@@ -519,33 +591,108 @@ export class OrcaAdapter {
     this.goneReasons.delete(handle);
   }
 
+  private launchPrompt(agent: string, surface: Surface, prompt: string): string {
+    const match = prompt.match(/^(\[ensemble:(L[0-9A-F]{8})\])(?:\n|$)/);
+    const marker = match?.[1];
+    if (platform() === "win32" || surface !== "terminal") return prompt;
+    if (agent !== "opencode" && agent !== "opencode2" && agent !== "claude" && agent !== "codex") return prompt;
+    return marker && this.pendingLaunch?.(match![2]!) ? marker : prompt;
+  }
+
+  private async deliverFallback(terminalId: string, agent: string, getText: () => string | null): Promise<boolean> {
+    // An accepted send can still land before the agent takes over the terminal.
+    try {
+      const { wait } = await this.runCli<{ wait: { satisfied: boolean } }>(
+        ["terminal", "wait", "--terminal", terminalId, "--for", "tui-idle", "--timeout-ms", "30000"],
+        35_000,
+      );
+      if (!wait.satisfied) {
+        this.orca.log(`[ensemble] fallback delivery to ${terminalId} skipped: the agent did not become ready for input.`);
+        return false;
+      }
+    } catch (error) {
+      this.orca.log(`[ensemble] fallback delivery to ${terminalId} skipped: could not wait for the agent (${String(error)}).`);
+      return false;
+    }
+    // OpenCode can report idle before its composer takes input.
+    if (agent === "opencode" || agent === "opencode2") await new Promise((resolve) => setTimeout(resolve, 2_000));
+    const text = getText();
+    if (text === null) return true;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        const { send } = await this.runCli<{ send: { accepted: boolean } }>(
+          ["terminal", "send", "--terminal", terminalId, "--text", text, "--enter"],
+          30_000,
+        );
+        if (send.accepted) {
+          this.noteWorking(terminalId);
+          return true;
+        }
+      } catch {
+        // A missing response cannot tell us whether Orca already submitted the prompt.
+        this.orca.log(`[ensemble] fallback delivery to ${terminalId} could not be confirmed.`);
+        return false;
+      }
+      if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 400));
+    }
+    this.orca.log(`[ensemble] fallback delivery to ${terminalId} failed after launch hook was skipped.`);
+    return false;
+  }
+
+  private async finishLaunchHook(input: { agent: string; prompt: string; terminalId: string; surface: Surface; shortened: boolean }): Promise<LaunchNote> {
+    const marker = input.prompt.match(/^\[ensemble:(L[0-9A-F]{8})\](?:\n|$)/);
+    if (!marker) return null;
+    const launchId = marker[1]!;
+    if (input.surface === "chat") {
+      this.consumePendingLaunch?.(launchId);
+      return null;
+    }
+    if (!input.shortened || !this.pendingLaunch?.(launchId)) return null;
+    let claimed = false;
+    const delivered = await this.deliverFallback(input.terminalId, input.agent, () => {
+      const pending = this.consumePendingLaunch?.(launchId);
+      if (!pending) return null;
+      claimed = true;
+      return [pending.systemPrompt, pending.prompt].filter(Boolean).join("\n\n");
+    });
+    if (!delivered && (claimed || this.consumePendingLaunch?.(launchId))) return "prompt-undelivered";
+    return null;
+  }
+
   /** Starts an agent through Orca with the requested model and optional effort. */
-  async launch(input: { path: string; agent: string; model?: string; effort?: string; prompt: string; chatPrompt?: string; focus?: boolean; surface?: Surface; as?: string | null }): Promise<{ terminalId: string; surface: Surface; note: LaunchNote }> {
+  async launch(input: { path: string; agent: string; model?: string; effort?: string; openCodeAgent?: string; prompt: string; chatPrompt?: string; focus?: boolean; surface?: Surface; as?: string | null }): Promise<{ terminalId: string; surface: Surface; note: LaunchNote }> {
+    refuseOpenCodeProfile(input.openCodeAgent);
     return this.withLaunchRetry(input, (adjusted) => this.launchOnce({ ...input, ...adjusted }));
   }
 
-  private async launchOnce(input: { path: string; agent: string; model?: string; effort?: string; prompt: string; focus?: boolean; surface?: Surface; as?: string | null }): Promise<{ terminalId: string; surface: Surface }> {
+  private async launchOnce(input: { path: string; agent: string; model?: string; effort?: string; prompt: string; focus?: boolean; surface?: Surface; as?: string | null }): Promise<{ terminalId: string; surface: Surface; hookNote: LaunchNote }> {
     const surface = input.surface ?? "terminal";
-    const args = ["agent", "launch", "--agent", input.agent, "--worktree", `path:${input.path}`, "--surface", surface, "--prompt", input.prompt];
+    const sentPrompt = this.launchPrompt(input.agent, surface, input.prompt);
+    const args = ["agent", "launch", "--agent", input.agent, "--worktree", `path:${input.path}`, "--surface", surface, "--prompt", sentPrompt];
     if (input.model) args.push("--model", input.model);
     if (input.model && input.effort) args.push("--effort", input.effort);
-    if (input.focus) args.push("--focus");
+    const focusAfterLaunch = input.focus && deferOpenCodeFocus(input.agent, surface);
+    if (input.focus && !focusAfterLaunch) args.push("--focus");
     const result = await this.launchCli<{ outcome: { kind: string; handle?: string }; agentTerminalHandle?: string }>(args, 120_000, input.as);
     const terminalId = result.outcome?.handle ?? result.agentTerminalHandle;
     if (!terminalId) throw new Error(`Orca did not start ${input.agent}.`);
     // Orca may still open a terminal when it couldn't check that the agent can be a chat there.
     const ran: Surface = result.outcome?.kind === "structured" || isChatHandle(terminalId) ? "chat" : "terminal";
     this.noteLaunched(terminalId, input.agent, ran);
-    return { terminalId, surface: ran };
+    const hookNote = await this.finishLaunchHook({ agent: input.agent, prompt: input.prompt, terminalId, surface: ran, shortened: sentPrompt !== input.prompt });
+    if (focusAfterLaunch) await this.focusTerminal(terminalId);
+    return { terminalId, surface: ran, hookNote };
   }
 
-  private async withLaunchRetry<R>(input: { model?: string; effort?: string; surface?: Surface; chatPrompt?: string }, run: (adjusted: { effort?: string; surface?: Surface; prompt?: string }) => Promise<R>): Promise<R & { note: LaunchNote }> {
-    const runWithEffort = async (surface: { surface?: Surface; prompt?: string }): Promise<R & { note: LaunchNote }> => {
+  private async withLaunchRetry<R extends { hookNote: LaunchNote }>(input: { model?: string; effort?: string; surface?: Surface; chatPrompt?: string }, run: (adjusted: { effort?: string; surface?: Surface; prompt?: string }) => Promise<R>): Promise<Omit<R, "hookNote"> & { note: LaunchNote }> {
+    const runWithEffort = async (surface: { surface?: Surface; prompt?: string }): Promise<Omit<R, "hookNote"> & { note: LaunchNote }> => {
       try {
-        return { ...await run(surface), note: null };
+        const { hookNote, ...started } = await run(surface);
+        return { ...started, note: hookNote };
       } catch (error) {
         if (!(error instanceof LaunchRefused) || error.reason !== "effort" || !input.effort) throw error;
-        return { ...await run({ ...surface, effort: undefined }), note: "effort" };
+        const { hookNote, ...started } = await run({ ...surface, effort: undefined });
+        return { ...started, note: hookNote ?? "effort" };
       }
     };
     try {
@@ -554,18 +701,22 @@ export class OrcaAdapter {
       // Повторный запуск сохраняет выбранную модель и провайдера: модель по умолчанию может тарифицироваться иначе.
       if (!(error instanceof LaunchRefused) || error.reason !== "model-chat" || !input.model || input.surface === "chat" || !input.chatPrompt) throw error;
       const started = await runWithEffort({ surface: "chat", prompt: input.chatPrompt });
-      return { ...started, note: "chat" };
+      return { ...started, note: started.note === "prompt-undelivered" ? started.note : "chat" };
     }
   }
 
   /** Creates a worktree workspace in a project and starts the lead in it; returns the lead's terminal or chat. */
-  async createWorkspace(input: { projectPath: string; name: string; agent: string; model?: string; effort?: string; prompt: string; chatPrompt?: string; baseBranch?: string; surface?: Surface; as?: string | null }): Promise<{ terminalId: string; workspaceId: string; path: string; surface: Surface; note: LaunchNote }> {
+  async createWorkspace(input: { projectPath: string; name: string; agent: string; model?: string; effort?: string; openCodeAgent?: string; prompt: string; chatPrompt?: string; baseBranch?: string; surface?: Surface; as?: string | null }): Promise<{ terminalId: string; workspaceId: string; path: string; surface: Surface; note: LaunchNote }> {
+    refuseOpenCodeProfile(input.openCodeAgent);
     return this.withLaunchRetry(input, (adjusted) => this.createWorkspaceOnce({ ...input, ...adjusted }));
   }
 
-  private async createWorkspaceOnce(input: { projectPath: string; name: string; agent: string; model?: string; effort?: string; prompt: string; baseBranch?: string; surface?: Surface; as?: string | null }): Promise<{ terminalId: string; workspaceId: string; path: string; surface: Surface }> {
+  private async createWorkspaceOnce(input: { projectPath: string; name: string; agent: string; model?: string; effort?: string; prompt: string; baseBranch?: string; surface?: Surface; as?: string | null }): Promise<{ terminalId: string; workspaceId: string; path: string; surface: Surface; hookNote: LaunchNote }> {
     const surface = input.surface ?? "terminal";
-    const args = ["worktree", "create", "--repo", `path:${input.projectPath}`, "--name", input.name, "--agent", input.agent, "--surface", surface, "--prompt", input.prompt, "--activate"];
+    const sentPrompt = this.launchPrompt(input.agent, surface, input.prompt);
+    const args = ["worktree", "create", "--repo", `path:${input.projectPath}`, "--name", input.name, "--agent", input.agent, "--surface", surface, "--prompt", sentPrompt];
+    const focusAfterLaunch = deferOpenCodeFocus(input.agent, surface);
+    if (!focusAfterLaunch) args.push("--activate");
     if (input.model) args.push("--model", input.model);
     if (input.model && input.effort) args.push("--effort", input.effort);
     if (input.baseBranch) args.push("--base-branch", input.baseBranch);
@@ -574,7 +725,9 @@ export class OrcaAdapter {
     if (!terminalId) throw new Error("Orca created the workspace but did not start the lead.");
     const ran: Surface = result.launch?.outcome?.kind === "structured" || isChatHandle(terminalId) ? "chat" : "terminal";
     this.noteLaunched(terminalId, input.agent, ran);
-    return { terminalId, workspaceId: result.worktree.id, path: result.worktree.path, surface: ran };
+    const hookNote = await this.finishLaunchHook({ agent: input.agent, prompt: input.prompt, terminalId, surface: ran, shortened: sentPrompt !== input.prompt });
+    if (focusAfterLaunch) await this.focusTerminal(terminalId);
+    return { terminalId, workspaceId: result.worktree.id, path: result.worktree.path, surface: ran, hookNote };
   }
 
   /** Names an agent's tab: a terminal's title, or a chat's name. */
@@ -638,7 +791,7 @@ export class OrcaAdapter {
           this.senders.delete(home);
           continue;
         }
-        if (/session|not_found|closed/i.test(code)) this.goneChats.add(handle);
+        if (code === "session_not_found" || code === "session_closed") this.goneChats.add(handle);
         else console.error(`[ensemble] mail to ${handle} failed (${code || "no code"}): ${(error as Error).message}`);
         return false;
       }

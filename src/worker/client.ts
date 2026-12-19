@@ -4,7 +4,7 @@
 // do the work, so a session started here is the same as one started in the panel.
 import { realpathSync } from "node:fs";
 import type { ShimRequest, ShimResponse } from "../shared/ipc";
-import { isPromptLanguage, isTeamMode, TEAM_MODES, type TeamMode } from "../shared/modes";
+import { isPromptLanguage, isTeamMode, TEAM_MODES, type PromptLanguage, type TeamMode } from "../shared/modes";
 import { teamTitle } from "../shared/team";
 import type { LeadView, ProjectView, RunDetail, StartInput } from "../shared/views";
 import type { Api } from "./api";
@@ -69,7 +69,7 @@ export const CLIENT_HELP = `${CLIENT_BIN}: run tasks with an Ensemble agent team
                                   too when no team file has it. Default: the project's only team, else the
                                   "Default team" setting
       --mode auto|team|delegation|none   this session's mode (default: the team's)
-      --language zh|en|ru            the agents' language (default: the team's, else Orca's)
+      --language zh|zh-Hant|en|ru            the agents' language (default: the team's, else Orca's)
       --worktree <name>           run in a new worktree of the project instead of <path> itself
       --wait [seconds]            then wait as \`wait\` does
   ${CLIENT_BIN} sessions                         Team sessions and their state
@@ -80,7 +80,7 @@ export const CLIENT_HELP = `${CLIENT_BIN}: run tasks with an Ensemble agent team
   ${CLIENT_BIN} confirm <lead>                   Confirm the brief and task plan waiting in team mode (as the panel's Confirm)
   ${CLIENT_BIN} mode <lead> <auto|team|delegation|none>   Switch the session's mode (until auto has chosen)
   ${CLIENT_BIN} report <lead|run> [--open]       The run: brief, tasks, members and their results; --open shows it in Orca
-  ${CLIENT_BIN} end <lead>                       End the session (its agents keep running in Orca)
+  ${CLIENT_BIN} end <lead>                       End the session and close active runs (agent tabs stay open)
 
   Add --json to any command for JSON. <path> is a project or workspace folder Orca knows; <lead> is the id \`start\`
   printed (a prefix is enough).
@@ -304,7 +304,7 @@ export async function handleClient(request: ShimRequest, deps: ClientDeps): Prom
       const mode = text(flags.mode);
       if (mode && !isTeamMode(mode)) return fail(`--mode takes ${TEAM_MODES.join(", ")}.`);
       const language = text(flags.language);
-      if (language && !isPromptLanguage(language)) return fail("--language takes zh, en or ru.");
+      if (language && !isPromptLanguage(language)) return fail("--language takes zh, zh-Hant, en or ru.");
       // The team: a preset (--preset), a team file of the project (by name or path), a preset by name, the project's
       // only team, or the "Default team" setting.
       const presetWanted = text(flags.preset);
@@ -333,8 +333,8 @@ export async function handleClient(request: ShimRequest, deps: ClientDeps): Prom
         ...(worktree ? { projectPath: project.path, newWorkspace: { name: worktree } } : { workspacePath: path }),
         team: file ? { kind: "file", file: file.file, root: project.path } : { kind: "preset", presetId: preset!.id },
         request: requestText,
-        ...(mode ? { mode: mode as TeamMode } : {}),
-        ...(language ? { language } : {}),
+        ...(isTeamMode(mode) ? { mode } : {}),
+        ...(isPromptLanguage(language) ? { language } : {}),
       };
       const started = await api.start(input);
       const head = [`Started ${file ? `the team ${file.title}` : `the preset ${teamTitle(preset!.team)}`} in ${started.path}.`, `Lead: ${started.terminalId}`];
@@ -403,7 +403,7 @@ export async function handleClient(request: ShimRequest, deps: ClientDeps): Prom
       const found = await lead(words[0]);
       if (typeof found === "string") return fail(found);
       await api.endSession({ terminalId: found.terminalId });
-      return ok([`Ended the session ${found.terminalId}. Its agents stay open in Orca.`], { ended: true });
+      return ok([`Ended the session ${found.terminalId}. Active runs were closed and claims released. Agent tabs stay open in Orca.`], { ended: true });
     }
 
     default:

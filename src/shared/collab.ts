@@ -1,7 +1,7 @@
 // The state of one collaboration run: the request the lead hands to members, the members working on it and, in team
 // mode, the shared board. Pure functions only, so the daemon handlers and the tests share them.
 import type { RunEvent } from "./flow";
-import { LEGACY_MESSAGE_PREFIX, MODE_SPECS, PLUGIN_MESSAGE_PREFIX, type CollabMode, type PromptLanguage } from "./modes";
+import { inLanguage, isChinese, LEGACY_MESSAGE_PREFIX, MODE_SPECS, PLUGIN_MESSAGE_PREFIX, type CollabMode, type PromptLanguage } from "./modes";
 
 export const POST_KINDS = ["brief", "update", "finding", "question", "answer", "done", "note"] as const;
 export type PostKind = (typeof POST_KINDS)[number];
@@ -16,8 +16,10 @@ export interface Brief {
   acceptance: string[];
   constraints: string[];
   outOfScope: string[];
-  /** The user's own words confirming the brief, quoted by the lead. */
+  /** The user's own words confirming the brief, quoted by the lead; empty when the team auto-approved it. */
   userConfirmation: string;
+  /** The team auto-approves briefs: the run started without asking the user. */
+  autoApproved?: boolean;
 }
 
 export interface BoardPost {
@@ -67,6 +69,11 @@ export interface RunMember {
   reminders: number;
   /** A round whose prompt couldn't reach it (it was busy in a turn of its own); it gets it once idle. 0 when none. */
   roundOwed: number;
+  /**
+   * Swarm: the seq of a handoff directed to this member that the plugin hasn't delivered yet; 0 when none. The plugin
+   * wakes it once idle, then clears this field.
+   */
+  handoffOwed: number;
 }
 
 export interface Claim {
@@ -139,6 +146,22 @@ export interface DelegationBatch {
 }
 
 /**
+ * One handoff of a swarm run (MA-01): the goal going from the lead to the entry member, a task with its progress going
+ * from one member to the next, a member's finished result going back to the lead, and the lead's summary to the user.
+ */
+export interface Handoff {
+  seq: number;
+  at: string;
+  from: string;
+  to: string;
+  /** The task handed over; null for the goal, a returned result or the summary. */
+  taskId: string | null;
+  kind: "goal" | "pass" | "return" | "summary";
+  /** What the handing agent passes along: the goal and success criteria, or the progress so far. */
+  context: string;
+}
+
+/**
  * A task as the lead or a member describes it. `after` names the tasks it waits for: ids such as T2, or the 1-based
  * position of an earlier task in the same list.
  */
@@ -191,16 +214,20 @@ export interface Run {
   eventSeq: number;
   /** Delegation runs: each split of a request into packets, and its summary. */
   batches: DelegationBatch[];
+  /** Swarm runs: each handoff — the goal to the entry member, a task passed between members, results returned to the lead. */
+  handoffs: Handoff[];
 }
 
 /** Wake-ups a member can get for posts addressed to it, per round. */
 export const MAX_NUDGES = 3;
 /** Reminders a member gets about a task it still holds after its turn ended; past that, the lead decides (see stalledTasks). */
 export const MAX_REMINDERS = 2;
-/** Tasks the plugin hands an idle member per round; past that, the lead decides. */
+/**
+ * Tasks the plugin hands an idle member in a row without it finishing one (per round); past that, the lead decides. A
+ * member that finishes a task starts again from none: on a long run whose board never empties the round never ends,
+ * and a cap per round turned into one for the whole run (#35).
+ */
 export const MAX_DISPATCHES = 6;
-/** Members one run may have; staffing roles on demand stops there. */
-export const MAX_TEAM_SIZE = 8;
 /** Addressing every member of the run in a post's `to`. */
 export const TO_ALL = "all";
 export const MAX_ROUNDS = 3;
@@ -260,6 +287,7 @@ export function createRun(input: { id: string; leadAgentId: string; workspaceId:
     events: [],
     eventSeq: 0,
     batches: [],
+    handoffs: [],
   };
 }
 
@@ -273,9 +301,10 @@ export function normalizeRun(run: Run): Run {
     leadMailNotified: run.leadMailNotified ?? run.leadInboxSeq ?? 0,
     events: Array.isArray(run.events) ? run.events : [],
     batches: Array.isArray(run.batches) ? run.batches : [],
+    handoffs: Array.isArray((run as { handoffs?: unknown }).handoffs) ? (run as { handoffs: Handoff[] }).handoffs : [],
     eventSeq: run.eventSeq ?? (Array.isArray(run.events) ? run.events.at(-1)?.seq ?? 0 : 0),
     tasks: (Array.isArray(run.tasks) ? run.tasks : []).map((task) => ({ ...task, plan: task.plan ? { ...task.plan, delivered: task.plan.delivered ?? true } : null, feedback: task.feedback ?? "", returnedBy: task.returnedBy ?? null })),
-    members: run.members.map((member) => ({ ...member, dispatches: member.dispatches ?? 0, inboxSeq: member.inboxSeq ?? 0, retired: member.retired ?? false, attentionTold: member.attentionTold ?? "", reminders: member.reminders ?? 0, roundOwed: member.roundOwed ?? 0 })),
+    members: run.members.map((member) => ({ ...member, dispatches: member.dispatches ?? 0, inboxSeq: member.inboxSeq ?? 0, retired: member.retired ?? false, attentionTold: member.attentionTold ?? "", reminders: member.reminders ?? 0, roundOwed: member.roundOwed ?? 0, handoffOwed: member.handoffOwed ?? 0 })),
   };
 }
 
@@ -289,7 +318,7 @@ export function updateMember(run: Run, agentId: string, patch: Partial<RunMember
 
 /** Adds the member, or puts an existing one back to work on the new task. */
 export function upsertMember(run: Run, member: Pick<RunMember, "role" | "agentId" | "title" | "task">, now: string): Run {
-  const fresh: RunMember = { ...member, state: "working", result: null, collected: false, doneRound: 0, readSeq: memberOf(run, member.agentId)?.readSeq ?? 0, nudges: 0, dispatchedAt: now, dispatches: 0, inboxSeq: memberOf(run, member.agentId)?.inboxSeq ?? 0, retired: false, attentionTold: "", reminders: 0, roundOwed: 0 };
+  const fresh: RunMember = { ...member, state: "working", result: null, collected: false, doneRound: 0, readSeq: memberOf(run, member.agentId)?.readSeq ?? 0, nudges: 0, dispatchedAt: now, dispatches: 0, inboxSeq: memberOf(run, member.agentId)?.inboxSeq ?? 0, retired: false, attentionTold: "", reminders: 0, roundOwed: 0, handoffOwed: 0 };
   const exists = memberOf(run, member.agentId) !== undefined;
   return { ...run, updatedAt: now, members: exists ? run.members.map((entry) => (entry.agentId === member.agentId ? fresh : entry)) : [...run.members, fresh] };
 }
@@ -361,11 +390,23 @@ export function roundComplete(run: Run): boolean {
 
 /** Every member finished the run's last round or batch and no open task is waiting for an idle member; a follow-up may still reopen it. */
 export function runFinished(run: Run): boolean {
-  return roundComplete(run) && (run.mode === "delegation" || (run.round >= run.rounds && !dispatchPlan(run).length && !pendingPlans(run).length && !undeliveredVerdicts(run).length && !owingMembers(run).length));
+  if (!roundComplete(run)) return false;
+  if (run.mode === "delegation") return true;
+  if (run.mode === "swarm") return !openTasks(run).length && !openHandoffs(run).length;
+  return run.round >= run.rounds && !dispatchPlan(run).length && !pendingPlans(run).length && !undeliveredVerdicts(run).length && !owingMembers(run).length;
 }
 
 export function workingMembers(run: Run): RunMember[] {
   return run.members.filter(busy);
+}
+
+/** Handoffs in a swarm run that are still in flight (goal/pass not yet returned or delivered). */
+export function openHandoffs(run: Run): Handoff[] {
+  if (run.mode !== "swarm") return [];
+  // A handoff is open if it has kind "goal" or "pass" and no corresponding "return" or "summary" came after it.
+  const done = run.handoffs.some((h) => h.kind === "return" || h.kind === "summary");
+  if (done) return [];
+  return run.handoffs.filter((h) => h.kind === "goal" || h.kind === "pass");
 }
 
 /** Tasks still to do: open, or being done. */
@@ -381,15 +422,15 @@ export function heldTasks(run: Run, agentId: string): BoardTask[] {
   return run.tasks.filter((task) => task.owner === agentId && task.state === "doing" && !waitsForVerdict(task));
 }
 
-/** Idle members of a team run the plugin wakes: a round prompt couldn't reach them, or they hold a task and have reminders left. */
+/** Idle members of a team or swarm run the plugin wakes: a round prompt couldn't reach them, or they hold a task and have reminders left. */
 export function owingMembers(run: Run): string[] {
-  if (run.mode !== "team" || run.status !== "active") return [];
+  if ((run.mode !== "team" && run.mode !== "swarm") || run.status !== "active") return [];
   return run.members.filter((member) => member.state === "done" && !member.retired && (member.roundOwed === run.round || (heldTasks(run, member.agentId).length > 0 && member.reminders < MAX_REMINDERS))).map((member) => member.agentId);
 }
 
 /** Tasks held by members that are idle and were reminded as often as they get: the lead wakes them or reassigns the tasks. */
 export function stalledTasks(run: Run): BoardTask[] {
-  if (run.mode !== "team") return [];
+  if (run.mode !== "team" && run.mode !== "swarm") return [];
   return run.tasks.filter((task) => task.state === "doing" && !waitsForVerdict(task) && memberOf(run, task.owner ?? "")?.state === "done");
 }
 
@@ -401,6 +442,8 @@ export type NextStep =
   | { kind: "next-round"; round: number }
   /** Wake idle members that still hold a task, or that a round's prompt couldn't reach while they were busy. */
   | { kind: "remind"; agentIds: string[] }
+  /** Swarm: deliver a pending handoff to its receiver (wake the member with the handoff context). */
+  | { kind: "deliver-handoff"; handoffSeqs: number[] }
   /** Wake the lead for posts addressed to it (up to `mail`) and members that need attention. */
   | { kind: "tell-lead"; mail: number; attention: string[] }
   | { kind: "notify-lead" };
@@ -439,6 +482,14 @@ export function nextStep(run: Run): NextStep {
     if (tell) return tell;
     // The round can't end while plans wait for the lead's verdict, or a verdict waits for its owner.
     if (plans.length || verdicts.length) return { kind: "none" };
+  }
+  if (run.mode === "swarm") {
+    // Deliver pending handoffs to their receivers before anything else.
+    const pending = undeliveredHandoffs(run);
+    if (pending.length) return { kind: "deliver-handoff", handoffSeqs: pending.map((h) => h.seq) };
+    // Wake members that received a handoff but are idle (the delivery woke them; this covers a retry).
+    const remind = owingMembers(run);
+    if (remind.length) return { kind: "remind", agentIds: remind };
   }
   if (tell) return tell;
   if (!roundComplete(run)) return { kind: "none" };
@@ -509,6 +560,51 @@ export function summarizeBatch(run: Run, text: string, now: string): Run {
   return { ...run, updatedAt: now, batches: run.batches.map((entry) => (entry === batch ? { ...entry, summary: excerpt(text, 8000), summaryAt: now } : entry)) };
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// Swarm handoffs
+
+/** Appends a handoff record and marks its receiver as owing it, so the plugin delivers it once the member is idle. */
+export function addHandoff(run: Run, handoff: Omit<Handoff, "seq">, now: string): { run: Run; handoff: Handoff } {
+  const seq = (run.handoffs.at(-1)?.seq ?? 0) + 1;
+  const fresh: Handoff = { ...handoff, seq };
+  let next = { ...run, updatedAt: now, handoffs: [...run.handoffs, fresh] };
+  if (handoff.kind === "goal" || handoff.kind === "pass") {
+    next = { ...next, members: next.members.map((member) => (member.agentId === handoff.to ? { ...member, handoffOwed: seq } : member)) };
+  }
+  return { run: next, handoff: fresh };
+}
+
+/** Handoffs the plugin hasn't delivered yet: a member still owes the seq, or the receiver isn't a member yet (a role name). */
+export function undeliveredHandoffs(run: Run): Handoff[] {
+  const owed = new Set(run.members.filter((member) => member.handoffOwed > 0).map((member) => member.handoffOwed));
+  const known = new Set(run.members.map((member) => member.agentId));
+  return run.handoffs.filter((handoff) => (handoff.kind === "goal" || handoff.kind === "pass") && (owed.has(handoff.seq) || !known.has(handoff.to)));
+}
+
+/** Points a handoff at the member that was started for it, so it counts as delivered. */
+export function resolveHandoff(run: Run, seq: number, agentId: string, now: string): Run {
+  const pointed = { ...run, updatedAt: now, handoffs: run.handoffs.map((handoff) => (handoff.seq === seq ? { ...handoff, to: agentId } : handoff)) };
+  return markHandoffDelivered(pointed, seq, now);
+}
+
+/** Clears a delivered handoff's owed marker; the caller puts the receiver back to work itself. */
+export function markHandoffDelivered(run: Run, seq: number, now: string): Run {
+  return { ...run, updatedAt: now, members: run.members.map((member) => (member.handoffOwed === seq ? { ...member, handoffOwed: 0 } : member)) };
+}
+
+/** A swarm member's finished result going back to the lead, who collects and sums up. */
+export function returnToLead(run: Run, agentId: string, text: string, now: string): Run {
+  return addHandoff(run, { at: now, from: agentId, to: run.leadAgentId, taskId: null, kind: "return", context: excerpt(text, 4000) }, now).run;
+}
+
+/** Records the lead's reply after collecting a swarm's returns as the run's summary. */
+export function summarizeSwarm(run: Run, text: string, now: string): Run {
+  if (run.mode !== "swarm" || run.handoffs.some((handoff) => handoff.kind === "summary")) return run;
+  const returned = run.handoffs.filter((handoff) => handoff.kind === "return");
+  if (!returned.length) return run;
+  return addHandoff(run, { at: now, from: run.leadAgentId, to: run.leadAgentId, taskId: null, kind: "summary", context: excerpt(text, 8000) }, now).run;
+}
+
 /** The lead has seen every finished member's result, and the posts up to `readSeq` (all of them when omitted). */
 export function markCollected(run: Run, now: string, readSeq?: number): Run {
   return { ...run, updatedAt: now, leadReadSeq: Math.max(run.leadReadSeq, readSeq ?? run.posts.at(-1)?.seq ?? 0), members: run.members.map((member) => (busy(member) ? member : { ...member, collected: true })) };
@@ -524,14 +620,14 @@ export function markCollected(run: Run, now: string, readSeq?: number): Run {
 export function finishMember(run: Run, agentId: string, outcome: "completed" | "failed" | "canceled", lastMessage: string | null, now: string): Run {
   const member = memberOf(run, agentId);
   if (!member) return run;
-  const zh = run.language === "zh";
+  const lang = run.language;
   const result = excerpt(lastMessage, 4000) || null;
-  if (run.mode === "team" && outcome === "completed" && !member.retired && (member.roundOwed === run.round || heldTasks(run, agentId).length > 0)) {
+  if ((run.mode === "team" || run.mode === "swarm") && outcome === "completed" && !member.retired && (member.roundOwed === run.round || heldTasks(run, agentId).length > 0)) {
     return updateMember(run, agentId, { state: "done", result, collected: false }, now);
   }
   let next = updateMember(run, agentId, { state: outcome === "failed" ? "failed" : "done", result, collected: false, roundOwed: 0 }, now);
   if (run.mode === "team" && member.doneRound !== run.round) {
-    const text = outcome === "failed" ? `${zh ? "（出错停止）" : "(stopped with an error)"} ${excerpt(lastMessage, 600)}`.trim() : excerpt(lastMessage, 1500) || (zh ? "（结束时没有最终回复）" : "(finished without a final reply)");
+    const text = outcome === "failed" ? `${inLanguage(lang, "(stopped with an error)", "（出错停止）", "（發生錯誤而停止）")} ${excerpt(lastMessage, 600)}`.trim() : excerpt(lastMessage, 1500) || inLanguage(lang, "(finished without a final reply)", "（结束时没有最终回复）", "（結束時沒有最終回覆）");
     const pending = outcome === "completed" && run.tasks.some((task) => task.state === "todo" && task.role !== null && sameRole(task.role, member.role));
     next = addPost(next, { author: member.role, agentId, kind: pending ? "update" : "done", text, to: [], files: [] }, now).run;
   }
@@ -548,7 +644,7 @@ export function finishMember(run: Run, agentId: string, outcome: "completed" | "
   if (held.length) {
     next = { ...next, tasks: next.tasks.map((task) => (held.includes(task) ? { ...task, state: "todo", owner: null, ownerTitle: null, plan: null, returnedBy: agentId, updatedAt: now } : task)) };
     const ids = held.map((task) => task.id).join(", ");
-    next = addPost(next, { author: "lead", agentId: run.leadAgentId, kind: "note", text: zh ? `${member.title} 本轮结束时没有完成 ${ids}，已放回任务板。` : `${member.title} ended its turn without finishing ${ids}; back on the board.`, to: [], files: [] }, now).run;
+    next = addPost(next, { author: "lead", agentId: run.leadAgentId, kind: "note", text: inLanguage(lang, `${member.title} ended its turn without finishing ${ids}; back on the board.`, `${member.title} 本轮结束时没有完成 ${ids}，已放回任务板。`, `${member.title} 本輪結束時沒有完成 ${ids}，已放回任務看板。`), to: [], files: [] }, now).run;
   }
   const kept = new Set(next.tasks.filter((task) => task.owner === agentId && task.state === "doing").flatMap((task) => task.files));
   return { ...next, claims: next.claims.filter((claim) => claim.agentId !== agentId || kept.has(claim.path)) };
@@ -558,7 +654,7 @@ export function finishMember(run: Run, agentId: string, outcome: "completed" | "
 // Task board
 
 /** A message in the run's language. */
-const say = (run: Pick<Run, "language">, en: string, zh: string) => (run.language === "zh" ? zh : en);
+const say = (run: Pick<Run, "language">, en: string, zh: string, zhHant: string) => inLanguage(run.language, en, zh, zhHant);
 
 const sameRole = (a: string | null | undefined, b: string | null | undefined) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
 
@@ -598,7 +694,7 @@ export function addTasks(run: Run, tasks: readonly NewTask[], createdBy: string,
       const byPosition = Number.isInteger(position) && position >= 1 && position <= index ? added[position - 1] : undefined;
       const known = { ...run, tasks: [...run.tasks, ...added] };
       const target = byPosition ?? taskOf(known, Number.isInteger(position) ? `T${position}` : trimmed);
-      if (!target) errors.push(say(run, `task ${index + 1} ("${input.title}"): "${trimmed}" is not an earlier task (use a task id such as T2, or the position of an earlier task in this list, counted from 1)`, `任务 ${index + 1}（「${input.title}」）：「${trimmed}」不是排在它前面的任务（请写任务编号，例如 T2，或本列表中排在它前面的任务的序号，从 1 开始）`));
+      if (!target) errors.push(say(run, `task ${index + 1} ("${input.title}"): "${trimmed}" is not an earlier task (use a task id such as T2, or the position of an earlier task in this list, counted from 1)`, `任务 ${index + 1}（「${input.title}」）：「${trimmed}」不是排在它前面的任务（请写任务编号，例如 T2，或本列表中排在它前面的任务的序号，从 1 开始）`, `任務 ${index + 1}（「${input.title}」）：「${trimmed}」不是排在它前面的任務（請寫任務編號，例如 T2，或本清單中排在它前面的任務的序號，從 1 開始）`));
       else if (!deps.includes(target.id)) deps.push(target.id);
     }
     number += 1;
@@ -627,22 +723,22 @@ export function addTasks(run: Run, tasks: readonly NewTask[], createdBy: string,
 /** The member takes a task: the given one, else the first ready one for its role, else the first ready one for anyone. */
 export function claimTask(run: Run, agentId: string, id: string | undefined, now: string): { run: Run; task?: BoardTask; error?: string } {
   const member = memberOf(run, agentId);
-  if (!member) return { run, error: say(run, "You are not a member of this run.", "你不是这次运行的成员。") };
-  if (member.retired) return { run, error: say(run, "You were replaced in this run; take no more tasks.", "你在这次运行中已被替换，不要再领取任务。") };
+  if (!member) return { run, error: say(run, "You are not a member of this run.", "你不是这次运行的成员。", "你不是這次執行的成員。") };
+  if (member.retired) return { run, error: say(run, "You were replaced in this run; take no more tasks.", "你在这次运行中已被替换，不要再领取任务。", "你在這次執行中已被替換，不要再認領任務。") };
   const ready = run.tasks.filter((task) => taskReady(run, task) && mayTake(member, task));
   const task = id
     ? taskOf(run, id)
     : ready.find((entry) => entry.role !== null) ?? ready[0];
-  if (!task) return { run, error: id ? say(run, `There is no task ${id}.`, `没有任务 ${id}。`) : say(run, "No open task is ready for you.", "现在没有可以领取的任务。") };
-  if (task.state === "doing") return { run, error: say(run, `${task.id} is already taken by ${task.ownerTitle ?? "another member"}.`, `${task.id} 已被 ${task.ownerTitle ?? "其他成员"} 领取。`) };
-  if (task.state !== "todo") return { run, error: say(run, `${task.id} is ${task.state}.`, `${task.id} 的状态是 ${task.state}。`) };
-  if (!mayTake(member, task)) return { run, error: say(run, `${task.id} is for the ${task.role} role.`, `${task.id} 指定给角色 ${task.role}。`) };
+  if (!task) return { run, error: id ? say(run, `There is no task ${id}.`, `没有任务 ${id}。`, `沒有任務 ${id}。`) : say(run, "No open task is ready for you.", "现在没有可以领取的任务。", "目前沒有可以認領的任務。") };
+  if (task.state === "doing") return { run, error: say(run, `${task.id} is already taken by ${task.ownerTitle ?? "another member"}.`, `${task.id} 已被 ${task.ownerTitle ?? "其他成员"} 领取。`, `${task.id} 已被 ${task.ownerTitle ?? "其他成員"} 認領。`) };
+  if (task.state !== "todo") return { run, error: say(run, `${task.id} is ${task.state}.`, `${task.id} 的状态是 ${task.state}。`, `${task.id} 的狀態是 ${task.state}。`) };
+  if (!mayTake(member, task)) return { run, error: say(run, `${task.id} is for the ${task.role} role.`, `${task.id} 指定给角色 ${task.role}。`, `${task.id} 指定給角色 ${task.role}。`) };
   const waiting = waitingOn(run, task);
-  if (waiting.length) return { run, error: say(run, `${task.id} waits for ${waiting.join(", ")}.`, `${task.id} 需要等待 ${waiting.join(", ")} 完成。`) };
+  if (waiting.length) return { run, error: say(run, `${task.id} waits for ${waiting.join(", ")}.`, `${task.id} 需要等待 ${waiting.join(", ")} 完成。`, `${task.id} 需要等待 ${waiting.join(", ")} 完成。`) };
   let next = run;
   if (task.files.length) {
     const result = claimPaths(next, agentId, task.files, now);
-    if (result.conflicts.length) return { run, error: say(run, `${task.id}'s files are held: ${result.conflicts.map((conflict) => `${conflict.path} by ${conflict.heldBy}`).join("; ")}. Take another task or ask them on the board.`, `${task.id} 的文件已被占用：${result.conflicts.map((conflict) => `${conflict.path}（${conflict.heldBy}）`).join("；")}。请领取其他任务，或在黑板上问对方。`) };
+    if (result.conflicts.length) return { run, error: say(run, `${task.id}'s files are held: ${result.conflicts.map((conflict) => `${conflict.path} by ${conflict.heldBy}`).join("; ")}. Take another task or ask them on the board.`, `${task.id} 的文件已被占用：${result.conflicts.map((conflict) => `${conflict.path}（${conflict.heldBy}）`).join("；")}。请领取其他任务，或在黑板上问对方。`, `${task.id} 的檔案已被佔用：${result.conflicts.map((conflict) => `${conflict.path}（${conflict.heldBy}）`).join("；")}。請認領其他任務，或在黑板上詢問對方。`) };
     next = result.run;
   }
   const taken = { ...task, state: "doing" as const, owner: agentId, ownerTitle: member.title, plan: null, returnedBy: null, updatedAt: now };
@@ -652,19 +748,20 @@ export function claimTask(run: Run, agentId: string, id: string | undefined, now
 /** The owner finishes a task; its files are released. */
 export function completeTask(run: Run, agentId: string, id: string, result: string, now: string): { run: Run; task?: BoardTask; error?: string } {
   const task = taskOf(run, id);
-  if (!task) return { run, error: say(run, `There is no task ${id}.`, `没有任务 ${id}。`) };
-  if (task.owner !== agentId || task.state !== "doing") return { run, error: say(run, `${task.id} is not yours to finish (${task.state}${task.ownerTitle ? `, ${task.ownerTitle}` : ""}). Claim it first.`, `${task.id} 不是你正在做的任务（${task.state}${task.ownerTitle ? `，${task.ownerTitle}` : ""}），请先领取。`) };
-  if (run.planApproval && task.plan?.status !== "approved") return { run, error: say(run, `${task.id} needs an approved plan first: submit it (action "plan") and end your turn; the lead approves or sends it back.`, `${task.id} 需要先通过计划审批：提交计划（action "plan"）后结束本轮，由协调器批准或打回。`) };
-  if (!result.trim()) return { run, error: say(run, "Say what you changed and how you checked it in the result.", "请在 result 里写清改了什么、怎么验证的。") };
+  if (!task) return { run, error: say(run, `There is no task ${id}.`, `没有任务 ${id}。`, `沒有任務 ${id}。`) };
+  if (task.owner !== agentId || task.state !== "doing") return { run, error: say(run, `${task.id} is not yours to finish (${task.state}${task.ownerTitle ? `, ${task.ownerTitle}` : ""}). Claim it first.`, `${task.id} 不是你正在做的任务（${task.state}${task.ownerTitle ? `，${task.ownerTitle}` : ""}），请先领取。`, `${task.id} 不是你正在進行的任務（${task.state}${task.ownerTitle ? `，${task.ownerTitle}` : ""}），請先認領。`) };
+  if (run.planApproval && task.plan?.status !== "approved") return { run, error: say(run, `${task.id} needs an approved plan first: submit it (action "plan") and end your turn; the lead approves or sends it back.`, `${task.id} 需要先通过计划审批：提交计划（action "plan"）后结束本轮，由协调器批准或打回。`, `${task.id} 需要先通過計畫審核：提交計畫（action "plan"）後結束本輪，由協調者核准或退回。`) };
+  if (!result.trim()) return { run, error: say(run, "Say what you changed and how you checked it in the result.", "请在 result 里写清改了什么、怎么验证的。", "請在 result 裡寫清楚改了什麼、如何驗證。") };
   const done = { ...task, state: "done" as const, result: result.trim(), updatedAt: now };
   const next = task.files.length ? releaseClaims(run, agentId, task.files) : run;
-  return { run: { ...next, updatedAt: now, tasks: next.tasks.map((entry) => (entry.id === task.id ? done : entry)) }, task: done };
+  // A finished task restarts the member's dispatch budget: the cap is for a member that takes tasks and finishes none.
+  return { run: { ...updateMember(next, agentId, { dispatches: 0 }, now), tasks: next.tasks.map((entry) => (entry.id === task.id ? done : entry)) }, task: done };
 }
 
 /** The owner puts a task back on the board. */
 export function releaseTask(run: Run, agentId: string, id: string, now: string): { run: Run; error?: string } {
   const task = taskOf(run, id);
-  if (!task || task.owner !== agentId || task.state !== "doing") return { run, error: say(run, `${id} is not a task you are working on.`, `${id} 不是你正在做的任务。`) };
+  if (!task || task.owner !== agentId || task.state !== "doing") return { run, error: say(run, `${id} is not a task you are working on.`, `${id} 不是你正在做的任务。`, `${id} 不是你正在進行的任務。`) };
   const next = task.files.length ? releaseClaims(run, agentId, task.files) : run;
   return { run: { ...next, updatedAt: now, tasks: next.tasks.map((entry) => (entry.id === task.id ? { ...entry, state: "todo", owner: null, ownerTitle: null, plan: null, returnedBy: agentId, updatedAt: now } : entry)) } };
 }
@@ -690,7 +787,7 @@ export function updateTasks(run: Run, changes: readonly TaskChange[], now: strin
   for (const change of changes) {
     const task = taskOf(next, change.id);
     if (!task) {
-      errors.push(say(run, `There is no task ${change.id}.`, `没有任务 ${change.id}。`));
+      errors.push(say(run, `There is no task ${change.id}.`, `没有任务 ${change.id}。`, `沒有任務 ${change.id}。`));
       continue;
     }
     let deps = task.deps;
@@ -700,7 +797,7 @@ export function updateTasks(run: Run, changes: readonly TaskChange[], now: strin
       const refs = change.after.map((dep) => { const value = String(dep).trim(); return /^\d+$/.test(value) ? `T${Number(value)}` : value; });
       const bad = refs.filter((dep) => !earlier.has(dep.toLowerCase()));
       if (bad.length) {
-        errors.push(say(run, `${task.id} can only wait for earlier tasks, not ${bad.join(", ")}.`, `${task.id} 只能等待排在它前面的任务，不能等待 ${bad.join(", ")}。`));
+        errors.push(say(run, `${task.id} can only wait for earlier tasks, not ${bad.join(", ")}.`, `${task.id} 只能等待排在它前面的任务，不能等待 ${bad.join(", ")}。`, `${task.id} 只能等待排在它前面的任務，不能等待 ${bad.join(", ")}。`));
         continue;
       }
       deps = refs.map((dep) => taskOf(next, dep)!.id);
@@ -737,7 +834,8 @@ export interface Assignment {
 
 /**
  * Which ready, unowned tasks go to which idle members: a task for a role goes to an idle member of that role, a task
- * for anyone to any idle member; one task per member at a time, and at most MAX_DISPATCHES per member per round.
+ * for anyone to any idle member; one task per member at a time, and at most MAX_DISPATCHES in a row to a member that
+ * finishes none of them (per round).
  */
 export function dispatchPlan(run: Run): Assignment[] {
   if (run.status !== "active" || run.mode !== "team") return [];
@@ -779,19 +877,19 @@ export function assignTasks(run: Run, assignments: readonly Assignment[], now: s
 /** Sends a done task back to its role with the reviewer's reason; the next owner reads the feedback. */
 export function rejectTask(run: Run, id: string, feedback: string, now: string): { run: Run; task?: BoardTask; error?: string } {
   const task = taskOf(run, id);
-  if (!task) return { run, error: say(run, `There is no task ${id}.`, `没有任务 ${id}。`) };
-  if (task.state !== "done") return { run, error: say(run, `${task.id} is ${task.state}; only a done task can be sent back.`, `${task.id} 的状态是 ${task.state}，只能打回已完成的任务。`) };
-  if (!feedback.trim()) return { run, error: say(run, "Say what is wrong, so the next owner can fix it.", "请写明问题所在，方便下一个负责人修正。") };
+  if (!task) return { run, error: say(run, `There is no task ${id}.`, `没有任务 ${id}。`, `沒有任務 ${id}。`) };
+  if (task.state !== "done") return { run, error: say(run, `${task.id} is ${task.state}; only a done task can be sent back.`, `${task.id} 的状态是 ${task.state}，只能打回已完成的任务。`, `${task.id} 的狀態是 ${task.state}，只能退回已完成的任務。`) };
+  if (!feedback.trim()) return { run, error: say(run, "Say what is wrong, so the next owner can fix it.", "请写明问题所在，方便下一个负责人修正。", "請寫明問題所在，方便下一位負責人修正。") };
   const reopened: BoardTask = { ...task, state: "todo", owner: null, ownerTitle: null, plan: null, returnedBy: null, feedback: feedback.trim(), result: `previous attempt: ${excerpt(task.result, 300)}`, updatedAt: now };
   return { run: { ...run, updatedAt: now, tasks: run.tasks.map((entry) => (entry.id === task.id ? reopened : entry)) }, task: reopened };
 }
 
 /** The owner submits its plan for a task, in a run with plan approval. */
 export function submitPlan(run: Run, agentId: string, id: string, text: string, now: string): { run: Run; task?: BoardTask; error?: string } {
-  if (!run.planApproval) return { run, error: say(run, "This run doesn't need plan approval; go ahead with the task.", "这次运行不需要计划审批，直接做任务即可。") };
+  if (!run.planApproval) return { run, error: say(run, "This run doesn't need plan approval; go ahead with the task.", "这次运行不需要计划审批，直接做任务即可。", "這次執行不需要計畫審核，直接進行任務即可。") };
   const task = taskOf(run, id);
-  if (!task || task.owner !== agentId || task.state !== "doing") return { run, error: say(run, `${id} is not a task you are working on. Claim it first.`, `${id} 不是你正在做的任务，请先领取。`) };
-  if (!text.trim()) return { run, error: say(run, "The plan is empty.", "计划是空的。") };
+  if (!task || task.owner !== agentId || task.state !== "doing") return { run, error: say(run, `${id} is not a task you are working on. Claim it first.`, `${id} 不是你正在做的任务，请先领取。`, `${id} 不是你正在進行的任務，請先認領。`) };
+  if (!text.trim()) return { run, error: say(run, "The plan is empty.", "计划是空的。", "計畫是空的。") };
   const planned: BoardTask = { ...task, plan: { text: text.trim(), status: "pending", feedback: "", notified: false, delivered: false }, updatedAt: now };
   return { run: { ...run, updatedAt: now, tasks: run.tasks.map((entry) => (entry.id === task.id ? planned : entry)) }, task: planned };
 }
@@ -805,8 +903,8 @@ export function markPlansNotified(run: Run, taskIds: readonly string[], notified
 /** The lead approves a pending plan, or sends it back with feedback. */
 export function reviewPlan(run: Run, id: string, approve: boolean, feedback: string, now: string): { run: Run; task?: BoardTask; error?: string } {
   const task = taskOf(run, id);
-  if (!task?.plan || task.plan.status !== "pending" || task.state !== "doing") return { run, error: say(run, `${id} has no plan waiting for approval.`, `${id} 没有待审批的计划。`) };
-  if (!approve && !feedback.trim()) return { run, error: say(run, "Say what to change when you send a plan back.", "打回计划时请写明要改什么。") };
+  if (!task?.plan || task.plan.status !== "pending" || task.state !== "doing") return { run, error: say(run, `${id} has no plan waiting for approval.`, `${id} 没有待审批的计划。`, `${id} 沒有待審核的計畫。`) };
+  if (!approve && !feedback.trim()) return { run, error: say(run, "Say what to change when you send a plan back.", "打回计划时请写明要改什么。", "退回計畫時請寫明要改什麼。") };
   const reviewed: BoardTask = { ...task, plan: { ...task.plan, status: approve ? "approved" : "rejected", feedback: feedback.trim(), delivered: false }, updatedAt: now };
   return { run: { ...run, updatedAt: now, tasks: run.tasks.map((entry) => (entry.id === task.id ? reviewed : entry)) }, task: reviewed };
 }
@@ -915,7 +1013,7 @@ const WORDS = {
     run: (id: string, mode: string, pattern: string, title: string) => `Run ${id} (${mode} mode, ${pattern}) "${title}"`,
     roundOf: (round: number, rounds: number) => `round ${round} of ${rounds}`, batch: (round: number) => `batch ${round}`,
     task: "task", claims: "Claims", noMembers: "no members yet", board: (count: number, unread: number) => `Board: ${count} posts, ${unread} unread.`,
-    mode: { team: "team", delegation: "delegation" } as Record<CollabMode, string>,
+    mode: { team: "team", delegation: "delegation", swarm: "swarm" } as Record<CollabMode, string>,
     colon: ": ", comma: ", ", paren: (text: string) => ` (${text})`,
     shortened: (readOne: string) => `(Results and plans are shortened here. Read one task in full: ${readOne}.)`,
     detail: { role: "Role", owner: "Owner", after: "After", addedBy: "Added by", updated: "Updated", detail: "Detail", result: "Result", plan: "Plan", leadSaid: "The lead", sentBack: "Sent back", waiting: "waiting for" },
@@ -933,10 +1031,28 @@ const WORDS = {
     run: (id: string, mode: string, pattern: string, title: string) => `运行 ${id}（${mode}模式，${pattern}）「${title}」`,
     roundOf: (round: number, rounds: number) => `第 ${round}/${rounds} 轮`, batch: (round: number) => `第 ${round} 批`,
     task: "任务", claims: "已认领", noMembers: "还没有成员", board: (count: number, unread: number) => `黑板：${count} 条帖子，${unread} 条未读。`,
-    mode: { team: "团队", delegation: "委派" } as Record<CollabMode, string>,
+    mode: { team: "团队", delegation: "委派", swarm: "蜂群" } as Record<CollabMode, string>,
     colon: "：", comma: "，", paren: (text: string) => `（${text}）`,
     shortened: (readOne: string) => `（以上结果和计划有删节。读取单个任务全文：${readOne}。）`,
     detail: { role: "角色", owner: "负责人", after: "依赖", addedBy: "创建者", updated: "更新于", detail: "说明", result: "结果", plan: "计划", leadSaid: "协调器", sentBack: "被打回", waiting: "等待中" },
+  },
+  "zh-Hant": {
+    taskState: { todo: "待辦", doing: "進行中", done: "已完成", dropped: "已取消" } as Record<TaskState, string>,
+    waitsFor: "等待", anyone: "任何人", result: "結果", plan: "計畫", planStatus: { pending: "待審核", approved: "已核准", rejected: "已退回" } as Record<TaskPlan["status"], string>,
+    lead: "協調者", sentBack: "被退回", files: "檔案", noTasks: "任務看板上還沒有任務。", tasks: "任務",
+    round: "第", empty: "黑板上還沒有貼文。", noNew: (seq: number) => `#${seq} 之後沒有新貼文。`,
+    more: (seq: number) => `…… #${seq} 之後還有貼文；用 since ${seq} 繼續讀取。`,
+    inbox: (count: number) => `📬 你有 ${count} 則新訊息：`,
+    requirements: "需求", acceptance: "驗收標準", constraints: "限制", outOfScope: "不在範圍內",
+    memberState: { working: "進行中", done: "已完成", attention: "需處理", failed: "失敗" } as Record<MemberState, string>,
+    runState: { closed: "已結束", finished: "已完成", progress: "進行中" },
+    run: (id: string, mode: string, pattern: string, title: string) => `執行 ${id}（${mode}模式，${pattern}）「${title}」`,
+    roundOf: (round: number, rounds: number) => `第 ${round}/${rounds} 輪`, batch: (round: number) => `第 ${round} 批`,
+    task: "任務", claims: "已認領", noMembers: "還沒有成員", board: (count: number, unread: number) => `黑板：${count} 則貼文，${unread} 則未讀。`,
+    mode: { team: "團隊", delegation: "委派", swarm: "蜂群" } as Record<CollabMode, string>,
+    colon: "：", comma: "，", paren: (text: string) => `（${text}）`,
+    shortened: (readOne: string) => `（以上結果和計畫有刪節。讀取單一任務全文：${readOne}。）`,
+    detail: { role: "角色", owner: "負責人", after: "依賴", addedBy: "建立者", updated: "更新於", detail: "說明", result: "結果", plan: "計畫", leadSaid: "協調者", sentBack: "被退回", waiting: "等待中" },
   },
   ru: {
     taskState: { todo: "к выполнению", doing: "в работе", done: "готово", dropped: "отменено" } as Record<TaskState, string>,
@@ -951,7 +1067,7 @@ const WORDS = {
     run: (id: string, mode: string, pattern: string, title: string) => `Запуск ${id} (${mode}, ${pattern}) «${title}»`,
     roundOf: (round: number, rounds: number) => `раунд ${round} из ${rounds}`, batch: (round: number) => `пакет ${round}`,
     task: "задача", claims: "Занятые файлы", noMembers: "исполнителей пока нет", board: (count: number, unread: number) => `Доска: сообщений ${count}, непрочитанных ${unread}.`,
-    mode: { team: "команда", delegation: "делегирование" } as Record<CollabMode, string>,
+    mode: { team: "команда", delegation: "делегирование", swarm: "передача задач" } as Record<CollabMode, string>,
     colon: ": ", comma: ", ", paren: (text: string) => ` (${text})`,
     shortened: (readOne: string) => `(Планы и результаты сокращены. Чтобы прочитать задачу целиком: ${readOne}.)`,
     detail: { role: "Роль", owner: "Исполнитель", after: "Зависимости", addedBy: "Автор", updated: "Обновлено", detail: "Описание", result: "Результат", plan: "План", leadSaid: "Координатор", sentBack: "Возвращено", waiting: "ожидает" },
@@ -1013,7 +1129,7 @@ export function postLine(post: BoardPost, lang: PromptLanguage = "en"): string {
   const w = WORDS[lang];
   const to = post.to.length ? ` → ${post.to.join(", ")}` : "";
   const files = post.files.length ? `\n  ${w.files}${w.colon}${post.files.join(", ")}` : "";
-  const round = lang === "zh" ? `[第 ${post.round} 轮]` : `[${w.round} ${post.round}]`;
+  const round = inLanguage(lang, `[round ${post.round}]`, `[第 ${post.round} 轮]`, `[第 ${post.round} 輪]`, `[раунд ${post.round}]`);
   return `#${post.seq} ${round} ${post.author} · ${post.kind}${to}\n${post.text.split("\n").map((line) => `  ${line}`).join("\n")}${files}`;
 }
 
@@ -1046,7 +1162,7 @@ export function boardPage(run: Run, since: number, budget: number): { text: stri
 
 export function briefText(brief: Brief, lang: PromptLanguage = "en"): string {
   const w = WORDS[lang];
-  const list = (title: string, items: readonly string[]) => (items.length ? [`${title}${lang === "zh" ? "：" : ":"}`, ...items.map((item) => `- ${item}`)] : []);
+  const list = (title: string, items: readonly string[]) => (items.length ? [`${title}${isChinese(lang) ? "：" : ":"}`, ...items.map((item) => `- ${item}`)] : []);
   return [
     `# ${brief.title}`,
     brief.goal,
@@ -1062,10 +1178,10 @@ export function runSummary(run: Run, readOne?: string): string {
   const lang = run.language ?? "en";
   const w = WORDS[lang];
   const state = run.status === "closed" ? w.runState.closed : runFinished(run) ? w.runState.finished : w.runState.progress;
-  const head = `${w.run(run.id, w.mode[run.mode], MODE_SPECS[run.mode].pattern, run.title)} · ${state} · ${run.mode === "team" ? w.roundOf(run.round, run.rounds) : w.batch(run.round)}`;
-  const members = run.members.map((member) => `- ${memberName(member, lang === "zh")}: ${w.memberState[member.state]}${member.task ? ` · ${w.task}: ${excerpt(member.task, 120)}` : ""}`);
+  const head = `${w.run(run.id, w.mode[run.mode], MODE_SPECS[run.mode].pattern, run.title)} · ${state} · ${run.mode === "team" ? w.roundOf(run.round, run.rounds) : run.mode === "swarm" ? `${run.handoffs.length} handoffs` : w.batch(run.round)}`;
+  const members = run.members.map((member) => `- ${memberName(member, isChinese(lang))}: ${w.memberState[member.state]}${member.task ? ` · ${w.task}: ${excerpt(member.task, 120)}` : ""}`);
   const claims = run.claims.length ? [`${w.claims}:`, ...run.claims.map((claim) => `- ${claim.role}: ${claim.path || "."}`)] : [];
-  return [head, ...(members.length ? members : [`- ${w.noMembers}`]), ...claims, run.tasks.length ? taskBoardText(run, lang, readOne) : "", run.mode === "team" ? w.board(run.posts.length, run.posts.filter((post) => post.seq > run.leadReadSeq).length) : ""].filter(Boolean).join("\n");
+  return [head, ...(members.length ? members : [`- ${w.noMembers}`]), ...claims, run.tasks.length ? taskBoardText(run, lang, readOne) : "", (run.mode === "team" || run.mode === "swarm") ? w.board(run.posts.length, run.posts.filter((post) => post.seq > run.leadReadSeq).length) : ""].filter(Boolean).join("\n");
 }
 
 const squash = (text: string) => text.toLowerCase().replace(/\s+/g, " ").replace(/^["'“”「」『』]+|["'“”「」『』]+$/g, "").trim();

@@ -1,7 +1,8 @@
 // Launches Orca refuses and the agents a host has, for suggestions.
 import { describe, expect, it, vi } from "vitest";
 import { plannerPrompt } from "../src/shared/planner";
-import { OrcaAdapter, launchRefusal, type OrcaWorker } from "../src/worker/adapter";
+import { onAgentPrompt, type HookDeps } from "../src/worker/hooks";
+import { OrcaAdapter, launchRefusal, UnsupportedOpenCodeProfile, type OrcaWorker } from "../src/worker/adapter";
 
 const worker: OrcaWorker = {
   api: { major: 1, minor: 9 },
@@ -124,6 +125,42 @@ describe("launch refusals", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]).not.toContain("--model");
   });
+  it("refuses a named OpenCode profile before calling Orca or sending a prompt", async () => {
+    const { adapter, calls } = launchOrca(() => null);
+    const input = { agent: "opencode2", openCodeAgent: "review", prompt: "the task" };
+    await expect(adapter.launch({ ...input, path: "/repo" })).rejects.toBeInstanceOf(UnsupportedOpenCodeProfile);
+    await expect(adapter.createWorkspace({ ...input, projectPath: "/repo", name: "work" })).rejects.toBeInstanceOf(UnsupportedOpenCodeProfile);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("recovers a pending assignment through an Orca prompt hook only once", async () => {
+    const marker = "[ensemble:L0000ABCD]";
+    const pending = { id: "L0000ABCD", kind: "member", prompt: "the task", systemPrompt: "standing instructions", createdAt: new Date().toISOString() };
+    let unclaimed = true;
+    const store = { takeLaunch: () => { if (!unclaimed) return undefined; unclaimed = false; return pending; }, lead: () => null, member: () => null };
+    const deps = { orca: worker, store: store as unknown as HookDeps["store"], pluginRoot: "/ensemble", socket: "/socket", nodeBin: "node", settings: async () => ({ directive: false, defaultTeam: "", language: "en" as const }), locale: () => "en" };
+    const event = { agent: "codex", terminalId: "term_1", prompt: marker, inputKind: "launch" };
+    await expect(onAgentPrompt(deps, event, async () => null)).resolves.toMatchObject({ prompt: "standing instructions\n\nthe task" });
+    await expect(onAgentPrompt(deps, event, async () => null)).resolves.toBeNull();
+  });
+
+  it.runIf(process.platform !== "win32")("sends a fallback prompt only once when delivery cannot be confirmed", async () => {
+    const adapter = new OrcaAdapter(worker);
+    adapter.pendingLaunch = () => true;
+    adapter.consumePendingLaunch = () => ({ prompt: "the task" });
+    const call = vi.spyOn(adapter, "runCli").mockImplementation((async (args: string[]) => {
+      if (args[0] === "agent") return { outcome: { kind: "terminal", handle: "term_1" } };
+      if (args[1] === "wait") return { wait: { satisfied: true } };
+      throw new Error("transport response lost");
+    }) as never);
+
+    await expect(adapter.launch({ path: "/repo", agent: "codex", prompt: "[ensemble:L0000ABCD]\nthe task" }))
+      .resolves.toMatchObject({ note: "prompt-undelivered" });
+    const submissions = call.mock.calls.filter(([args]) => args[0] === "terminal" && args[1] === "send");
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0]![0]).toContain("the task");
+  });
+
 });
 
 describe("the agents a host has", () => {

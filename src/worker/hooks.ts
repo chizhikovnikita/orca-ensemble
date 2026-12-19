@@ -2,11 +2,11 @@
 // real prompt and, for Claude, its standing instructions as an appended system prompt; and a new agent whose first
 // prompt starts with `@team` becomes a team's lead, which is how a native "new session" turns into a team session.
 import { posix, win32 } from "node:path";
-import { isTeamMode, languageFromLocale, PLUGIN_MESSAGE_PREFIX, type PromptLanguage, type TeamMode } from "../shared/modes";
+import { inLanguage, isTeamMode, languageFromLocale, PLUGIN_MESSAGE_PREFIX, type PromptLanguage, type TeamMode } from "../shared/modes";
 import { baseName, ENV, isWslPath } from "../shared/paths";
 import { promptsFor } from "../shared/prompts";
 import { blankTeam, teamTitle, type Team } from "../shared/team";
-import type { OrcaWorker } from "./adapter";
+import { refuseOpenCodeProfile, type OrcaWorker } from "./adapter";
 import type { LeadSession, Store, TeamSource } from "./store";
 import { resolveNamedTeam } from "./teams";
 
@@ -66,6 +66,11 @@ export function shellQuote(word: string): string {
 export const LAUNCH_MARKER = /^\[ensemble:(L[0-9A-F]{8})\]\n?/;
 /** `@team [name] [mode]` on the first line of a new agent's first prompt. */
 export const TEAM_DIRECTIVE = /^@team(?:[ \t]+([^\n]*))?(?:\n|$)/i;
+/**
+ * The flags Orca passes a prompt as the value of: `--prompt` (OpenCode, mimo-code; `-p` its short form),
+ * `--prompt-interactive` (antigravity, gemini, qoder) and `-i` (copilot).
+ */
+const PROMPT_FLAGS = new Set(["--prompt", "-p", "--prompt-interactive", "-i"]);
 
 export function parseDirective(prompt: string): { name: string; mode: TeamMode | null; request: string } | null {
   const match = prompt.match(TEAM_DIRECTIVE);
@@ -108,10 +113,24 @@ export async function nativeLead(deps: HookDeps, input: { terminalId: string; wo
     // No team file or preset fits: a team of one candidate, the agent the user started.
     team = { ...blankTeam(input.directive.name || "ad hoc"), lead: { agent: input.agent, model: undefined, effort: undefined }, candidates: [{ name: input.agent, agent: input.agent, model: undefined, effort: undefined, notes: "" }] };
     source = { kind: "inline" };
-    note = input.directive.name ? `No team or preset named "${input.directive.name}" was found; the lead works with one candidate, ${input.agent}.` : "No team was chosen (this project has no single team file and no default team); the lead works with one candidate.";
   }
   const override = input.directive.mode && input.directive.mode !== team.mode ? input.directive.mode : null;
   const language = team.language ?? (settings.language === "auto" ? languageFromLocale(deps.locale()) : settings.language);
+  if (!found) {
+    const english = input.directive.name
+      ? `No team or preset named "${input.directive.name}" was found; the lead works with one candidate, ${input.agent}.`
+      : "No team was chosen (this project has no single team file and no default team); the lead works with one candidate.";
+    const simplified = input.directive.name
+      ? `找不到名为「${input.directive.name}」的团队或预设；协调器将使用一位候选成员 ${input.agent}。`
+      : "未选择团队（此项目没有唯一的团队文件，也没有默认团队）；协调器将使用一位候选成员。";
+    const traditional = input.directive.name
+      ? `找不到名為「${input.directive.name}」的團隊或預設組態；協調者將使用一位候選成員 ${input.agent}。`
+      : "未選擇團隊（此專案沒有唯一的團隊檔案，也沒有預設團隊）；協調者將使用一位候選成員。";
+    const russian = input.directive.name
+      ? `Команда или шаблон «${input.directive.name}» не найдены. У координатора один кандидат: ${input.agent}.`
+      : "Команда не выбрана. У координатора один кандидат.";
+    note = inLanguage(language, english, simplified, traditional, russian);
+  }
   const parts = workspaceParts(input.workspaceId);
   const session: LeadSession = {
     terminalId: input.terminalId,
@@ -172,14 +191,20 @@ export async function onAgentLaunch(deps: HookDeps, event: { agent: string; work
   let prompt = word;
   let systemPrompt = "";
   const marker = word.match(LAUNCH_MARKER);
+  let registerLaunch: (() => Promise<void>) | undefined;
   if (marker) {
     const launch = deps.store.takeLaunch(marker[1]!);
-    prompt = word.replace(LAUNCH_MARKER, "");
+    const inlinePrompt = word.replace(LAUNCH_MARKER, "");
+    if (!inlinePrompt && !launch) return { ...event, env };
+    prompt = inlinePrompt || launch?.prompt || word;
+    refuseOpenCodeProfile(launch?.member?.openCodeAgent ?? launch?.lead?.team.lead.openCodeAgent);
     if (launch) {
       systemPrompt = launch.systemPrompt;
-      if (launch.kind === "member" && launch.member) await deps.store.setMember({ terminalId: event.terminalId, ...launch.member, createdAt: new Date().toISOString() });
-      if (launch.kind === "lead" && launch.lead) await deps.store.setLead({ terminalId: event.terminalId, ...launch.lead, agentSessionId: null, createdAt: new Date().toISOString(), endedAt: null });
-      if (launch.kind === "planner" && launch.planner) await deps.store.setPlanner({ terminalId: event.terminalId, ...launch.planner, status: "planning", errors: [], startedAt: new Date().toISOString(), endedAt: null });
+      registerLaunch = async () => {
+        if (launch.kind === "member" && launch.member) await deps.store.setMember({ terminalId: event.terminalId!, ...launch.member, createdAt: new Date().toISOString() });
+        if (launch.kind === "lead" && launch.lead) await deps.store.setLead({ terminalId: event.terminalId!, ...launch.lead, agentSessionId: null, createdAt: new Date().toISOString(), endedAt: null });
+        if (launch.kind === "planner" && launch.planner) await deps.store.setPlanner({ terminalId: event.terminalId!, ...launch.planner, status: "planning", errors: [], startedAt: new Date().toISOString(), endedAt: null });
+      };
     }
   } else {
     const settings = await deps.settings();
@@ -188,7 +213,8 @@ export async function onAgentLaunch(deps: HookDeps, event: { agent: string; work
     if (directive && parts.path) {
       const made = await nativeLead(deps, { terminalId: event.terminalId, workspaceId: event.workspaceId, path: parts.path, agent: event.agent, directive });
       if (made) {
-        await deps.store.setLead(made.session);
+        registerLaunch = () => deps.store.setLead(made.session);
+        refuseOpenCodeProfile(made.session.team.lead.openCodeAgent);
         const P = promptsFor(made.session.language);
         prompt = P.leadStartPrompt(made.session.team, sourceText(made.session), directive.request) + (made.note ? `\n\n${PLUGIN_MESSAGE_PREFIX} ${made.note}` : "");
         systemPrompt = P.orchestratorPrompt(made.session.team, sourceText(made.session));
@@ -196,9 +222,9 @@ export async function onAgentLaunch(deps: HookDeps, event: { agent: string; work
     }
   }
   // Orca can end the options with `--` before the prompt (Claude's agent view: `claude --plugin-dir <dir> -- <prompt>`),
-  // or pass `--prompt <prompt>` / `-p <prompt>` (OpenCode). Every added flag goes before that boundary so it isn't read as the prompt.
+  // or pass the prompt as a flag's value (PROMPT_FLAGS). Every added flag goes before that boundary so it isn't read as the prompt.
   const dashes = words.indexOf("--", 1);
-  const promptFlag = promptIndex > 1 && (words[promptIndex - 1] === "--prompt" || words[promptIndex - 1] === "-p");
+  const promptFlag = promptIndex > 1 && PROMPT_FLAGS.has(words[promptIndex - 1]!);
   const optionsEnd = dashes > 0 && dashes < promptIndex ? dashes : promptFlag ? promptIndex - 1 : promptIndex;
   // Меняем только текст задачи и инструкции команды. Флаги модели, изоляции и подтверждений задаёт Orca.
   const next = [...tokens];
@@ -208,11 +234,22 @@ export async function onAgentLaunch(deps: HookDeps, event: { agent: string; work
   if (systemPrompt && event.agent === "claude" && !next.some((token) => token.value === "--append-system-prompt")) {
     next.splice(optionsEnd, 0, { value: "--append-system-prompt" }, { value: systemPrompt });
   }
+  await registerLaunch?.();
   return { ...event, env, command: next.map((token, index) => token.source ?? (index === 0 && /^[A-Za-z0-9._/-]+$/.test(token.value) ? token.value : shellQuote(token.value))).join(" ") };
 }
 
 /** A prompt to an agent that starts with `@team` (a native launch whose prompt came after start). */
 export async function onAgentPrompt(deps: HookDeps, event: { agent: string | null; terminalId: string; prompt: string; inputKind: string }, lookup: (terminalId: string) => Promise<{ workspaceId: string | null; path: string } | null>): Promise<typeof event | null> {
+  const marker = event.inputKind === "launch" ? event.prompt.match(/^\[ensemble:(L[0-9A-F]{8})\]$/) : null;
+  if (marker) {
+    const launch = deps.store.takeLaunch(marker[1]!);
+    if (!launch) return null;
+    refuseOpenCodeProfile(launch.member?.openCodeAgent ?? launch.lead?.team.lead.openCodeAgent);
+    if (launch.kind === "member" && launch.member) await deps.store.setMember({ terminalId: event.terminalId, ...launch.member, createdAt: new Date().toISOString() });
+    if (launch.kind === "lead" && launch.lead) await deps.store.setLead({ terminalId: event.terminalId, ...launch.lead, agentSessionId: null, createdAt: new Date().toISOString(), endedAt: null });
+    if (launch.kind === "planner" && launch.planner) await deps.store.setPlanner({ terminalId: event.terminalId, ...launch.planner, status: "planning", errors: [], startedAt: new Date().toISOString(), endedAt: null });
+    return { ...event, prompt: [launch.systemPrompt, launch.prompt].filter(Boolean).join("\n\n") };
+  }
   if (deps.store.lead(event.terminalId) || deps.store.member(event.terminalId)) return null;
   const settings = await deps.settings();
   const directive = settings.directive ? parseDirective(event.prompt) : null;
@@ -222,6 +259,7 @@ export async function onAgentPrompt(deps: HookDeps, event: { agent: string | nul
   if (!place || ((deps.platform ?? process.platform) === "win32" && isWslPath(place.path))) return null;
   const made = await nativeLead(deps, { terminalId: event.terminalId, workspaceId: place.workspaceId, path: place.path, agent: event.agent ?? "claude", directive });
   if (!made) return null;
+  refuseOpenCodeProfile(made.session.team.lead.openCodeAgent);
   await deps.store.setLead(made.session);
   const P = promptsFor(made.session.language);
   // No system prompt here: the lead reads its standing instructions from `agent-team status`.

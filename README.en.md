@@ -13,16 +13,19 @@
 
 ## English
 
-**Ensemble** runs a request with a team of coding agents in [Orca](https://github.com/stablyai/orca). A **lead** agent talks to you; **members** run in their own Orca terminals, each on its own agent CLI and model (Claude, Codex, Gemini, OpenCode, …). The lead works in one of two collaboration modes, or picks one per request:
+**Ensemble** runs a request with a team of coding agents in [Orca](https://github.com/stablyai/orca). A **lead** agent talks to you; **members** run in their own Orca terminals, each on its own agent CLI and model (Claude, Codex, Gemini, OpenCode, …). The lead works in one of three collaboration modes, or picks one per request:
 
 | Mode | Pattern | How it goes |
 | --- | --- | --- |
 | **Team** | MA-08, shared board | Intake with you first (the lead restates the request and asks), then a brief and a task plan you confirm. Members share a task board (dependencies, atomic claims, the plugin hands ready tasks to idle members), post on a team board (questions, findings, answers), claim the files they edit, optionally get their plans approved, and review each other's done tasks in a review round. |
 | **Delegation** | MA-04, orchestrator–workers | The lead splits the request into self-contained packets, one per role; each member works alone in its own context and reports only to the lead, who sums up. |
-| **Auto** | | The lead picks team or delegation per request; the first run fixes the session to that mode. |
+| **Swarm** | MA-01, peer handoffs | The lead agrees a brief, members hand work to one another, and the lead collects returned results. The report records each handoff. |
+| **Auto** | | The lead picks team, delegation or swarm per request; the first run fixes the session to that mode. |
 | **None** | | No members: the lead works alone. |
 
 Everything the team does is recorded as a **data flow**: who wrote into which part of the mode (the brief, the task board, plan approval, the board, file claims; or the split, the sub-agent contexts, the reports and the summary) and what each part handed to whom. The plugin shows it live.
+
+Teams can set `autoApprove` explicitly to start immediately after recording the brief. Orca still controls each agent's permissions. The optional `maxMembers` value (1–16, default 8) limits members added on demand. The editor keeps the latest save across document changes and releases its session on close. A saved `openCodeAgent` value round-trips through the editor. Ensemble rejects a launch that requests this profile until Orca can select it through its normal launch path.
 
 ### Screenshots
 
@@ -50,7 +53,7 @@ Everything the team does is recorded as a **data flow**: who wrote into which pa
   - **Start**: pick a team file of the project or a preset, write the request, choose this workspace or a **new worktree**, the mode and the language; or make an agent already running here the lead.
   - **Teams**: the project's team files (open one in the team editor), create a team, **plan a team with AI** (an agent reads the project, checks which agent CLIs you have and writes the team file), and the presets (edit one in the team editor, copy one to the project, rename or delete it). The list follows the files: after you save a team in the editor, a renamed team shows here within a few seconds, and the refresh button reads the files again right away.
 - **Team editor**: `.agents/teams/*.team.json` files open in a visual editor (Orca's Source view still shows the JSON): mode cards, language, the lead's agent/model/effort, fixed roles (folders, instructions) and the candidate pool (described by what each is good at and must not do), inline validation, undo/redo, **Save** (⌘S), **Save as preset**, **Start a session**. Edits reach Orca as you type; the file changes when you save it in Orca.
-  - **Chat or terminal**: for an agent Orca can open as a chat, each runtime (lead, role, candidate) has an **Opens as** choice: **Chat (GUI)**, Orca's own chat client, or **Terminal (CLI)**. claude, codex, grok, cursor, kimi and copilot default to a chat; pi and opencode default to a terminal, because a pi chat starts and stays idle on Orca 1.4.261; dsh (DeepSeek Harness) also starts in a terminal, and a dsh member with a model is started as its chat, the only place Orca passes dsh a model. Where Orca refuses a chat, the agent starts in a terminal instead and the run says so. A chat has no PATH from the launch hook, so its first message carries the `agent-team` command's full path, and the plugin's messages reach it as Orca mail.
+  - **Chat or terminal**: for an agent Orca can open as a chat, each runtime (lead, role, candidate) has an **Opens as** choice: **Chat (GUI)**, Orca's own chat client, or **Terminal (CLI)**. claude, codex, grok, cursor, kimi and copilot default to a chat; pi and opencode default to a terminal, because a pi chat starts and stays idle on Orca 1.4.261; dsh (DeepSeek Harness) also starts in a terminal, and a dsh member with a model is started as its chat, the only place Orca passes dsh a model. Where Orca refuses a chat, the agent starts in a terminal instead and the run says so. A chat has no PATH from the launch hook, so its first message carries a stable `agent-team` path on POSIX when the shim can be installed, or the plugin command's full path. The plugin's messages reach it as Orca mail.
   - **A model Orca won't pass**: if Orca can pass the model only in chat, the plugin can retry there with the same model. If the requested model is unavailable, the launch reports Orca's refusal. Leaving the model field empty uses the agent's configured default.
   - **Models from Orca**: each model list offers the models Orca's own model picker shows for that agent, the ones of the account or gateway it runs on, with each model's name (for example `group/auto-claude-opus[1m]` · Claude Opus). The effort list follows the chosen model (Codex models that take `ultra` offer it). When Orca has no list for an agent yet, opening the list asks Orca to make one, as its picker does; an agent Orca can't list (not installed or signed in) keeps the plugin's suggestions, and the list says where it came from. Any model id can still be typed.
   - **pi models**: Orca passes pi a `provider/id` model (`pi --list-models` lists them, with the provider). Set the provider explicitly, even when only one provider lists that model. Setting a pi model at launch requires an Orca version that supports it (1.4.261 or later).
@@ -64,7 +67,7 @@ Everything the team does is recorded as a **data flow**: who wrote into which pa
 
   and it becomes the lead of the team `web` (a team file or preset name; optional when the project has one team), in the given mode (optional). Turn it off in Settings → Plugins → Ensemble.
 - **Status bar**: active runs, working members and briefs waiting for you; click to open the latest run report.
-- **Languages**: Settings → Plugins → Ensemble controls the interface language separately from the language of agent instructions and replies. The interface defaults to Russian and can be set to English, Chinese, or follow Orca. Team files and starts can set the agents' language to Russian, English or Chinese.
+- **Languages**: Settings → Plugins → Ensemble controls the interface language separately from the language of agent instructions and replies. The interface defaults to Russian and can be set to English, Simplified Chinese, Traditional Chinese, or follow Orca. Team files and starts can set the agents' language to Russian, English, Simplified Chinese or Traditional Chinese.
 
 ### Drive it from other agents (`orca-ensemble`)
 
